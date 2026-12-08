@@ -29,15 +29,15 @@ export default async (client: Client<true>, message: Message<true>) => {
   }
 
   // Check if user has dev in Luminescent Discord Server
-  const luminescent = client.guilds.cache.get('811354612547190794')!;
-  const luminescentMember = luminescent.members.cache.get(message.member!.id);
+  const luminescent = client.guilds.cache.get('811354612547190794');
+  const luminescentMember = luminescent?.members.cache.get(message.member!.id);
   if (luminescentMember ? !luminescentMember.roles.cache.has('839158574138523689') : true) return;
 
   // Log
   logger.info(`${message.author.username} issued message command: ${message.content}, in ${message.guild.name}`);
 
   // execute the command
-  try { command.execute(message, args, client); }
+  try { await command.execute(message, args, client); }
   catch (err) {
     message.reply('This command has ran into an error.');
     logger.error(err);

@@ -1,11 +1,11 @@
-import { EmbedBuilder, Collection, Client, CommandInteraction, TextChannel } from 'discord.js';
+import { Collection, Client, CommandInteraction, EmbedBuilder } from 'discord.js';
 import checkPerms from '~/util/misc/checkPerms';
 import slashcommands, { cooldowns } from '~/lists/cmds';
 import cooldownMessages from '~/dict/cooldown.json';
 
 export default async (client: Client<true>, interaction: CommandInteraction) => {
   // Check if interaction is command
-  if (!interaction.isChatInputCommand()) return;
+  if (!interaction.isChatInputCommand() || interaction.commandGuildId) return;
   if (interaction.inGuild() && !interaction.inCachedGuild()) await interaction.guild?.fetch();
 
   // Get the command from the available slash cmds in the bot, if there isn't one, just return because discord will throw an error itself
@@ -70,23 +70,9 @@ export default async (client: Client<true>, interaction: CommandInteraction) => 
   // Defer and execute the command
   try {
     if (command.defer) await interaction.deferReply({ flags: command.flags });
-    command.execute(interaction, client);
+    await command.execute(interaction, client);
   }
   catch (err) {
-    const interactionFailed = new EmbedBuilder()
-      .setColor('Random')
-      .setTitle('INTERACTION FAILED')
-      .setAuthor({ name: interaction.user.username, iconURL: interaction.user.avatarURL() ?? undefined })
-      .addFields([
-        { name: '**Type:**', value: 'Slash' },
-        { name: '**Interaction:**', value: `${command.name}` },
-        { name: '**Error:**', value: `\`\`\`\n${err}\n\`\`\`` },
-        { name: '**Guild:**', value: interaction.guild?.name ?? 'DMs' },
-        { name: '**Channel:**', value: `${interaction.channel}` },
-      ]);
-    const errorchannel = client.guilds.cache.get('811354612547190794')!.channels.cache.get('830013224753561630') as TextChannel;
-    errorchannel.send({ content: '<@&839158574138523689>', embeds: [interactionFailed] });
-    interaction.user.send({ embeds: [interactionFailed] }).catch(err => logger.warn(err));
-    logger.error(err);
+    await error(err, interaction);
   }
 };

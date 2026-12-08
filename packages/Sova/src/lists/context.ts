@@ -1,7 +1,7 @@
 import { readdirSync } from 'fs';
 import { Collection } from 'discord.js';
 import { ContextMenuCommand } from '~/lists/Objects';
-import { srcDir } from '..';
+import { srcDir } from '~/util/misc/runtime';
 
 // Set the contextcommands collection
 const contextcommands = new Collection<string, ContextMenuCommand<'Message'> | ContextMenuCommand<'User'>>();

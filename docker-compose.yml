@@ -17,5 +17,3 @@ services:
     restart: unless-stopped
     volumes:
       - ./logs:/app/logs
-    # Run database migrations before starting the bot
-    command: sh -c "bun start:bot"

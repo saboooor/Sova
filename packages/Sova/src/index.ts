@@ -4,7 +4,7 @@ import { Client, Partials, GatewayIntentBits, Message, CommandInteraction, Modal
 import { createLogger, format, Logger, transports } from 'winston';
 import dotenv from 'dotenv';
 import { errorFunc } from './util/misc/error';
-import path from 'path';
+import { logDate, srcDir } from './util/misc/runtime';
 import { setupMochi } from './util/analytics/mochi';
 
 dotenv.config();
@@ -49,18 +49,13 @@ function sleepfunc(ms: number) {
 }
 global.sleep = sleepfunc;
 
-export const lastStarted = new Date();
-function minTwoDigits(n: number) { return (n < 10 ? '0' : '') + n; }
-export const logDate = `${minTwoDigits(lastStarted.getMonth() + 1)}-${minTwoDigits(lastStarted.getDate())}-${lastStarted.getFullYear()}`;
-export const srcDir = path.resolve(import.meta.dirname);
-
 // Create a logger
 global.logger = createLogger({
   format: format.combine(
     format.errors({ stack: true }),
     format.colorize(),
     format.timestamp(),
-    format.printf(log => `[${new Date(log.timestamp as string | number | Date).toLocaleString('default', { hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: true })} ${log.level}]: ${log.message}${log.stack ? `\n${log.stack}` : ''}`),
+    format.printf(log => `[${new Date(String(log.timestamp)).toLocaleString('default', { hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: true })} ${log.level}]: ${log.message}${log.stack ? `\n${log.stack}` : ''}`),
   ),
   transports: [
     new transports.Console(),
@@ -76,11 +71,11 @@ logger.info('Logger started');
 global.error = errorFunc;
 setupMochi(client);
 
-// Load the universal and discord-specific handlers
-const handlers = readdirSync(`${srcDir}/handlers`).filter((file: string) => file.endsWith('.ts'));
-await Promise.all(
-  handlers.map(async (handlerName) => {
-    const handlerModule = await import(`./handlers/${handlerName}`);
-    handlerModule.default(client);
-  }),
-);
+// Initialize the handlers before logging in so ClientReady cannot race event registration.
+const handlers = readdirSync(`${srcDir}/handlers`).filter(file => file.endsWith('.ts') && file !== 'login.ts');
+await Promise.all(handlers.map(async handlerName => {
+  const handlerModule = await import(`./handlers/${handlerName}`);
+  await handlerModule.default(client);
+}));
+const { default: login } = await import('./handlers/login');
+await login(client);

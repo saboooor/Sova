@@ -10,10 +10,7 @@ import Sova from './images/Sova';
 
 export default component$(({ session }: {
   session: LoaderSignal<{
-    sessionId: string;
-    discordId: string;
     pfp: string | null;
-    accent: string | null;
 } | null>;
 }) => {
   return (

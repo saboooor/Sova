@@ -1,7 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags } from 'discord.js';
 import { Command } from '~/lists/Objects';
 import packageJSON from '../../../package.json';
-import { lastStarted } from '~/index';
+import { lastStarted } from '~/util/misc/runtime';
 
 export const info: Command = {
   description: 'Get various information about Sova',

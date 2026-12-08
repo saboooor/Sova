@@ -1,7 +1,7 @@
 import { readdirSync } from 'fs';
 import { Collection } from 'discord.js';
 import { Modal } from '~/lists/Objects';
-import { srcDir } from '..';
+import { srcDir } from '~/util/misc/runtime';
 
 // Set the modals collection
 const modals = new Collection<string, Modal>();

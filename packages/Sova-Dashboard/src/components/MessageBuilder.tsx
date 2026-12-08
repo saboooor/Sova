@@ -11,7 +11,7 @@ import Sova from './images/Sova';
 
 export default component$(({ components }: { components: APIMessageTopLevelComponent[] }) => {
   return (
-    <div class="flex gap-8">
+    <div class="flex flex-col gap-4 md:flex-row md:gap-8">
       <MessageBuilder components={components} />
       <MessagePreview components={components} />
     </div>

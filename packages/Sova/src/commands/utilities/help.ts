@@ -1,6 +1,5 @@
 import { ButtonBuilder, ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, ButtonStyle, ContainerBuilder, MessageFlags, StringSelectMenuInteraction, ComponentType, TextDisplayBuilder } from 'discord.js';
 import { Command } from '~/lists/Objects';
-import commands from '~/lists/cmds';
 import * as helpDict from '~/dict/helpdict';
 
 export const help: Command = {
@@ -8,6 +7,7 @@ export const help: Command = {
   cooldown: 10,
   async execute(interaction, client) {
     try {
+      const { default: commands } = await import('~/lists/cmds');
       const HelpContainer = new ContainerBuilder()
         .addSectionComponents(section => section
           .addTextDisplayComponents(text => text
@@ -25,7 +25,6 @@ export const help: Command = {
       const options: StringSelectMenuOptionBuilder[] = [];
       const categories = Object.keys(helpDict);
       categories.forEach(category => {
-        if (category == 'supportpanel') return;
         options.push(
           new StringSelectMenuOptionBuilder()
             .setLabel(helpDict[category as keyof typeof helpDict].name)
@@ -62,7 +61,6 @@ export const help: Command = {
         await selint.deferUpdate();
 
         const subcmd = selint.values[0];
-        console.log(subcmd);
         const category = helpDict[subcmd as keyof typeof helpDict];
         if (!category) {
           error('Invalid help category', interaction);

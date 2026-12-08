@@ -1,25 +1,15 @@
-# Use the official Bun Alpine image
 FROM oven/bun:alpine
-
-# Set working directory
 WORKDIR /app
 
-# 1. Copy root workspace files
-COPY package.json bun.lock* ./
-
-# 2. Copy package configurations for ALL required workspaces
-# This keeps your Docker layers cached perfectly
+COPY package.json bun.lock ./
 COPY packages/Sova/package.json ./packages/Sova/
 COPY packages/DrizzleSchema/package.json ./packages/DrizzleSchema/
+COPY packages/Sova-Dashboard/package.json ./packages/Sova-Dashboard/
+RUN bun install --frozen-lockfile --filter sova --filter @sova/drizzle-schema
 
-# 3. Install dependencies (Bun will now successfully link the workspaces)
-RUN bun install
+COPY packages/Sova/src ./packages/Sova/src
+COPY packages/Sova/tsconfig.json ./packages/Sova/tsconfig.json
+COPY packages/DrizzleSchema/src ./packages/DrizzleSchema/src
 
-# 4. Copy the actual source code for everything
-COPY . .
-
-# Expose port (if your bot has a web server)
 EXPOSE 3000
-
-# 5. Start the bot via the workspace filter
-CMD ["bun", "--filter", "Sova", "start:bot"]
+CMD ["bun", "run", "start:bot"]

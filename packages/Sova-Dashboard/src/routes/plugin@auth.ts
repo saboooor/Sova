@@ -7,5 +7,5 @@ export const useSession = routeLoader$(async (requestEvent) => {
   const session = await getSessionFn(requestEvent);
   const { redirect } = requestEvent;
   if (requestEvent.url.href.includes('/dashboard') && !session) throw redirect(302, '/login');
-  return session;
+  return session ? { pfp: session.pfp } : null;
 });

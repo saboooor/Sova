@@ -1,7 +1,7 @@
 import { readdirSync } from 'fs';
 import { Collection } from 'discord.js';
 import { Button } from '~/lists/Objects';
-import { srcDir } from '..';
+import { srcDir } from '~/util/misc/runtime';
 
 // Set the buttons collection
 const buttons = new Collection<string, Button>();

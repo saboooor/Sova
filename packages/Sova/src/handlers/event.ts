@@ -1,6 +1,6 @@
 import { Client } from 'discord.js';
 import { readdirSync } from 'fs';
-import { srcDir } from '..';
+import { srcDir } from '~/util/misc/runtime';
 
 export default async (client: Client) => {
   const eventFolders = readdirSync(`${srcDir}/events/`);
@@ -12,8 +12,11 @@ export default async (client: Client) => {
         jsFiles.map(async (file) => {
           const module = await import(`../events/${event}/${file}`);
 
-          const js = module.default ?? module;
-          client.on(event, js.bind(null, client));;
+          const listener = module.default;
+          client.on(event, async (...args) => {
+            try { await listener(client, ...args); }
+            catch (err) { logger.error(err); }
+          });
         }),
       );
       listeners += jsFiles.length;

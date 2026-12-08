@@ -1,8 +1,5 @@
 import { RequestEventBase } from '@qwik.dev/router';
-import { APIGuild, APIRole, APISortableChannel, PermissionFlagsBits, RESTError, RESTRateLimit } from 'discord-api-types/v10';
-import { tursoDb } from './drizzle';
-import { settings } from '@sova/drizzle-schema';
-import { eq } from 'drizzle-orm/sql/expressions';
+import { APIGuild, APIRole, RESTGetAPIGuildChannelsResult, PermissionFlagsBits, RESTError, RESTRateLimit } from 'discord-api-types/v10';
 
 export async function fetchData<T>(url: string, props: RequestEventBase, accessToken?: string): Promise<T> {
   const res = await fetch(url, {
@@ -25,50 +22,34 @@ export async function fetchData<T>(url: string, props: RequestEventBase, accessT
   return data;
 }
 
-type GuildData = {
-  guild: APIGuild;
-  channels: APISortableChannel[];
-  roles: APIRole[];
-  settings: typeof settings.$inferSelect;
-};
+interface guildData {
+  guild: APIGuild,
+  channels: RESTGetAPIGuildChannelsResult,
+  roles: APIRole[],
+}
 
-const guildCache = new Map<string, GuildData>();
-export async function getGuild(requestEvent: RequestEventBase, noCache?: boolean) {
+const guildCache = new Map<string, { data: guildData; expires: number }>();
+export async function getGuild(requestEvent: RequestEventBase, noCache = false) {
   const guildId = requestEvent.params.guildId;
-  if (!noCache && guildCache.has(guildId)) return guildCache.get(guildId)!;
+  const cached = guildCache.get(guildId);
+  if (!noCache && cached && cached.expires > Date.now()) return cached.data;
+  const data = await fetchGuildMetadata(guildId, requestEvent);
+  guildCache.set(guildId, { data, expires: Date.now() + 30_000 });
+  return data;
+}
 
-  console.log('Fetching guild data for', guildId);
-
+async function fetchGuildMetadata(guildId: string, requestEvent: RequestEventBase) {
   const [guild, channels, roles] = await Promise.all([
     fetchData<APIGuild>(`https://discord.com/api/v10/guilds/${guildId}?with_counts=true`, requestEvent),
-    fetchData<APISortableChannel[]>(`https://discord.com/api/v10/guilds/${guildId}/channels`, requestEvent),
+    fetchData<RESTGetAPIGuildChannelsResult>(`https://discord.com/api/v10/guilds/${guildId}/channels`, requestEvent),
     fetchData<APIRole[]>(`https://discord.com/api/v10/guilds/${guildId}/roles`, requestEvent),
   ]);
 
-  // Sort roles by position
   roles.sort((a, b) => b.position - a.position);
-  // Sort channels by position
-  channels.sort((a, b) => a.position - b.position);
-
-  // Fetch guild settings
-  const db = await tursoDb(requestEvent);
-  let guildSettings = await db.select()
-    .from(settings)
-    .where(
-      eq(settings.Id, guildId),
-    )
-    .get();
-
-  if (!guildSettings) {
-    // insert settings
-    guildSettings = await db.insert(settings).values({
-      Id: guildId,
-    }).returning().get();
-  }
-
-  const guildData: GuildData = { guild, channels, roles, settings: guildSettings };
-  guildCache.set(guildId, guildData);
-  return guildData;
+  const position = (channel: RESTGetAPIGuildChannelsResult[number]) =>
+    'position' in channel && typeof channel.position === 'number' ? channel.position : 0;
+  channels.sort((a, b) => position(a) - position(b));
+  return { guild, channels, roles };
 }
 
 export async function getBotAndUserGuilds(accessToken: string, requestEvent: RequestEventBase, isDeveloper?: boolean) {
@@ -77,9 +58,9 @@ export async function getBotAndUserGuilds(accessToken: string, requestEvent: Req
   const BotGuildList = await fetchData<APIGuild[]>('https://discord.com/api/v10/users/@me/guilds', requestEvent);
   if (BotGuildList instanceof Error) return BotGuildList;
 
-  // filter guilds where user has manage guild permissions
+  // Only list guilds whose settings the user can administer.
   GuildList = GuildList.filter(guild =>
-    (BigInt(guild.permissions!) & PermissionFlagsBits.ManageGuild) === PermissionFlagsBits.ManageGuild,
+    guild.owner || Boolean(BigInt(guild.permissions ?? '0') & PermissionFlagsBits.Administrator),
   );
 
   // mark mutual guilds

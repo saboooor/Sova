@@ -1,6 +1,6 @@
-import { ButtonStyle, CommandInteraction, ModalSubmitInteraction, ButtonInteraction, TextChannel, Message, StringSelectMenuInteraction, AttachmentBuilder, ContainerBuilder, MessageFlags } from 'discord.js';
-import { readFileSync } from 'fs';
-import { logDate } from '../..';
+import { ButtonStyle, CommandInteraction, ModalSubmitInteraction, ButtonInteraction, Message, StringSelectMenuInteraction, AttachmentBuilder, ContainerBuilder, MessageFlags } from 'discord.js';
+import { existsSync, readFileSync } from 'fs';
+import { logDate } from './runtime';
 
 export async function errorFunc(err: any, messageOrInteraction: Message | CommandInteraction | ModalSubmitInteraction | ButtonInteraction | StringSelectMenuInteraction, userError?: boolean) {
   logger.error(err);
@@ -22,7 +22,7 @@ export async function errorFunc(err: any, messageOrInteraction: Message | Comman
     )
     .addSeparatorComponents((separator) => separator)
     .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`\`\`\`\n${err}\n\`\`\``),
+      textDisplay.setContent(`\`\`\`\n${String(err).slice(0, 1500)}\n\`\`\``),
     );
 
   // log error in support server if it's not a user error
@@ -32,9 +32,12 @@ export async function errorFunc(err: any, messageOrInteraction: Message | Comman
       .addTextDisplayComponents((textDisplay) =>
         textDisplay.setContent('This was most likely an error on our end. Please report this at the Sova Support Discord Server.'),
       );
-    const channel = client.guilds.cache.get('811354612547190794')!.channels.cache.get('830013224753561630') as TextChannel;
-    const logFile = new AttachmentBuilder(readFileSync(`./logs/${logDate}.log`), { name: `${logDate}.log` });
-    channel.send({ files: [logFile], components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 });
+    const channel = client.guilds.cache.get('811354612547190794')?.channels.cache.get('830013224753561630');
+    if (channel?.isSendable()) {
+      const file = `./logs/${logDate}.log`;
+      const files = existsSync(file) ? [new AttachmentBuilder(readFileSync(file), { name: `${logDate}.log` })] : [];
+      await channel.send({ files, components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 }).catch(err => logger.warn(err));
+    }
   }
 
   // send error message, if that fails, send it in the channel, if that also fails, log it
@@ -44,16 +47,16 @@ export async function errorFunc(err: any, messageOrInteraction: Message | Comman
     }
     else {
       if (messageOrInteraction.deferred || messageOrInteraction.replied) {
-        return await messageOrInteraction.followUp({ components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 });
+        return await messageOrInteraction.followUp({ components: [ErrorContainer], flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
       }
       else {
-        return await messageOrInteraction.reply({ components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 });
+        return await messageOrInteraction.reply({ components: [ErrorContainer], flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
       }
     }
   }
   catch (err_1) {
     logger.warn(err_1);
-    if (messageOrInteraction.channel && 'send' in messageOrInteraction.channel)
+    if (messageOrInteraction instanceof Message && messageOrInteraction.channel.isSendable())
       messageOrInteraction.channel.send({ components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 }).catch(err_2 => logger.warn(err_2));
   }
 };

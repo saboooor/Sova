@@ -1,7 +1,7 @@
 import { readdirSync } from 'fs';
 import { Collection } from 'discord.js';
 import { PrivateCommand } from '~/lists/Objects';
-import { srcDir } from '..';
+import { srcDir } from '~/util/misc/runtime';
 
 // Set the commands collection
 const commands = new Collection<string, PrivateCommand>();

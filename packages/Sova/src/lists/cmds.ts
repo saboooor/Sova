@@ -1,7 +1,7 @@
 import { readdirSync } from 'fs';
 import { Collection } from 'discord.js';
 import { LoadedCommand } from '~/lists/Objects';
-import { srcDir } from '..';
+import { srcDir } from '~/util/misc/runtime';
 
 // Set the slash commands collection
 const slashcommands = new Collection<string, LoadedCommand>();

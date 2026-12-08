@@ -23,7 +23,7 @@ export const actions: HelpDesc = {
   description: 'These commands let you do stuff to people',
 };
 
-export const supportpanel: HelpDesc = {
-  name: 'Support Panel (Admin only)',
-  description: 'This command sends a message that has a button to open tickets',
+export const tickets: HelpDesc = {
+  name: 'Tickets',
+  description: 'Open and manage private support tickets',
 };

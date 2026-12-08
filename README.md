@@ -42,10 +42,32 @@ I'm not perfect at coding this bot so if you do find any bugs, [contact us here]
 ## Utility
 - userinfo
 - avatar
-- poll
 - serverinfo
 - Right click a message for raw embed or message content
 - GitHub repository viewer
+
+## Server features
+
+- **Moderation** supports `/ban`, `/kick`, and `/unban` with banned-user autocomplete. Pass a duration such as `7d` to `/ban` for automatic expiry.
+- **Tickets** can be opened with `/ticket` or a panel published from the dashboard. Use the dashboard’s Tickets section for the staff role, category, transcripts, button or reaction controls, and optional inactivity auto-close.
+- **Suggestions** use `/suggest create`, `approve`, and `deny`. Members can subscribe to the decision with 🔔. Set the destination and discussion threads in the dashboard.
+- **Personal voice channels** use `/voicechat` to create a channel and manage access. Set the category and default visibility in the dashboard.
+- **Server automation** includes reaction roles, automatic reactions, and custom slash commands. Configure them in the server dashboard alongside audit destinations, join and leave messages, moderation logs, and the long-message shortener.
+
+### Custom commands
+
+In the dashboard’s Custom Commands section, enter a command name, description, and action array. For example, `[{"type":1,"content":"Welcome!","ephemeral":true}]` sends a private reply. Actions run in order.
+
+| Type | Fields |
+| --- | --- |
+| 1 | `content`, `embeds`, `ephemeral`, optional `channelId` or `sameChannel` |
+| 2 | `ms` for a delay |
+| 3 | `channelId` with optional `name`, `topic`, or `parentId` |
+| 4 | `roleId` with optional `add`, `remove`, `toggle`, `name`, `color`, or `hoist` |
+
+### Database migration
+
+Before starting the updated bot, run `bun --bun drizzle-kit migrate` from `packages/Sova` with the Turso environment configured. The migration extends the existing Sova database and preserves saved join and leave messages.
 
 ### Contributors
 ![Contributors](https://contrib.rocks/image?repo=saboooor/sova)

@@ -7,6 +7,7 @@
     "packages/DrizzleSchema": {
       "name": "@sova/drizzle-schema",
       "devDependencies": {
+        "@libsql/client": "^0.17.3",
         "discord-api-types": "^0.38.48",
         "drizzle-orm": "^0.45.2",
       },
@@ -24,6 +25,7 @@
         "express": "5.2.1",
         "ms": "2.1.3",
         "node-cron": "4.2.1",
+        "re2js": "2.10.0",
         "uuid": "14.0.0",
         "winston": "3.19.0",
       },
@@ -54,7 +56,7 @@
         "@anuragroy/tailwindcss-animate": "^1.0.6",
         "@discordjs/builders": "^1.14.1",
         "@eslint/js": "^10.0.1",
-        "@libsql/client": "latest",
+        "@libsql/client": "^0.17.3",
         "@luminescent/icons-qwik": "0.1.1",
         "@luminescent/ui": "^7.0.0",
         "@luminescent/ui-qwik": "7.0.0-2",
@@ -72,6 +74,7 @@
         "globals": "^17.6.0",
         "lucide-icons-qwik": "1.16.0-qwik-v2",
         "prettier": "3.8.3",
+        "re2js": "2.10.0",
         "simple-icons-qwik": "16.19.0-qwik-v2",
         "tailwindcss": "4.3.0",
         "ts-morph": "^28.0.0",
@@ -1156,6 +1159,8 @@
     "range-parser": ["range-parser@1.2.1", "", {}, "sha512-Hrgsx+orqoygnmhFbKaHE6c296J+HTAQXoxEF6gNupROmmGJRoyzfG3ccAveqCBrwr/2yxQ5BVd/GTl5agOwSg=="],
 
     "raw-body": ["raw-body@3.0.2", "", { "dependencies": { "bytes": "~3.1.2", "http-errors": "~2.0.1", "iconv-lite": "~0.7.0", "unpipe": "~1.0.0" } }, "sha512-K5zQjDllxWkf7Z5xJdV0/B0WTNqx6vxG70zJE4N0kBs4LovmEYWJzQGxC9bS9RAKu3bgM40lrd5zoLJ12MQ5BA=="],
+
+    "re2js": ["re2js@2.10.0", "", {}, "sha512-/P6FNnLbHjXJMRF1dPoZoVTyHvFcuVhbDpzml9DPMlbeErYlZ18GueAaG9GhYhAm/9AN7i7Y6crmDrLX0DeJ4Q=="],
 
     "readable-stream": ["readable-stream@3.6.2", "", { "dependencies": { "inherits": "^2.0.3", "string_decoder": "^1.1.1", "util-deprecate": "^1.0.1" } }, "sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA=="],
 

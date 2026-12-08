@@ -1,164 +1,115 @@
 import { component$, useSignal, useStore } from '@qwik.dev/core';
-import { DocumentHead, routeLoader$ } from '@qwik.dev/router';
-import { getGuild } from '~/utils/discord';
-import Menu, { MenuCategory, MobileMenu } from '~/components/Menu';
-
-import AtSign from 'lucide-icons-qwik/icons/AtSign';
+import { routeAction$, routeLoader$, type DocumentHead } from '@qwik.dev/router';
+import { ChannelType, type APIMessageTopLevelComponent } from 'discord-api-types/v10';
 import Code from 'lucide-icons-qwik/icons/Code';
 import DoorClosed from 'lucide-icons-qwik/icons/DoorClosed';
 import DoorOpen from 'lucide-icons-qwik/icons/DoorOpen';
-import Folder from 'lucide-icons-qwik/icons/Folder';
 import Hash from 'lucide-icons-qwik/icons/Hash';
 import Logs from 'lucide-icons-qwik/icons/Logs';
+import MessagesSquare from 'lucide-icons-qwik/icons/MessagesSquare';
 import Mic from 'lucide-icons-qwik/icons/Mic';
-import Plus from 'lucide-icons-qwik/icons/Plus';
 import Puzzle from 'lucide-icons-qwik/icons/Puzzle';
+import Smile from 'lucide-icons-qwik/icons/Smile';
 import Settings from 'lucide-icons-qwik/icons/Settings';
-import User2 from 'lucide-icons-qwik/icons/User2';
+import Tags from 'lucide-icons-qwik/icons/Tags';
 import Terminal from 'lucide-icons-qwik/icons/Terminal';
 import Ticket from 'lucide-icons-qwik/icons/Ticket';
-import Tags from 'lucide-icons-qwik/icons/Tags';
+import User2 from 'lucide-icons-qwik/icons/User2';
 import X from 'lucide-icons-qwik/icons/X';
+import GuildAutomation from '~/components/GuildAutomation';
+import GuildSettingsForm, { SettingsSelect, SettingsToggle } from '~/components/GuildSettingsForm';
+import Menu, { MenuCategory, MobileMenu } from '~/components/Menu';
 import MessageBuilder from '~/components/MessageBuilder';
-import { APIMessageTopLevelComponent } from 'discord-api-types/payloads/v10';
+import { DiscordBotError } from '~/utils/discordBot';
+import { getGuild } from '~/utils/discord';
+import { tursoDb } from '~/utils/drizzle';
+import { getGuildAccess } from '~/utils/guildAccess';
+import { isSetupSection, loadGuildSetup, saveGuildSetup } from '~/utils/guildSetup';
+import { auditGroups, InvalidSettings, loadGuildSettings, saveGuildSettings } from '~/utils/guildSettings';
 
-const General = component$(() => {
-  return (
-    <>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#join-message">
-        <DoorOpen size={20} />
-        Join Message
+const sections = [
+  { id: 'general', label: 'General', icon: Settings },
+  { id: 'voice-chats', label: 'Personal Voice Channels', icon: Mic },
+  { id: 'tickets', label: 'Tickets', icon: Ticket },
+  { id: 'audit-logs', label: 'Audit Logs', icon: Logs },
+  { id: 'custom-commands', label: 'Custom Commands', icon: Terminal },
+  { id: 'reaction-roles', label: 'Reaction Roles', icon: MessagesSquare },
+  { id: 'auto-reactions', label: 'Automatic Reactions', icon: Smile },
+];
+
+const MenuLinks = component$(() => (
+  <>
+    {sections.map(({ id, label, icon: Icon }) => (
+      <a key={id} class="lum-btn lum-bg-transparent rounded-lum-2" href={`#${id}`}>
+        <Icon size={20} />
+        {label}
       </a>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#leave-message">
-        <DoorClosed size={20} />
-        Leave Message
-      </a>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#leave-message">
-        <Mic size={20} />
-        Custom Voice Chats
-      </a>
-    </>
-  );
+    ))}
+  </>
+));
+
+export const useGuild = routeLoader$(async request => {
+  if (!await getGuildAccess(request)) throw request.error(403, 'You need Administrator permission in this server.');
+  const [metadata, db] = await Promise.all([getGuild(request), tursoDb(request)]);
+  const [settings, setup] = await Promise.all([
+    loadGuildSettings(db, metadata.guild.id),
+    loadGuildSetup(db, metadata.guild.id),
+  ]);
+  return { ...metadata, settings: settings ?? null, setup };
 });
 
-const Tickets = component$(() => {
-  return (
-    <>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#tickets-channel-name">
-        <Hash size={20} />
-        Channel Name
-      </a>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#tickets-transcripts">
-        <Folder size={20} />
-        Category
-      </a>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#tickets-access-role">
-        <AtSign size={20} />
-        Access Role
-      </a>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#tickets-ping-on-creation">
-        <AtSign size={20} />
-        Ping on Creation
-      </a>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#tickets-transcripts">
-        <Logs size={20} />
-        Transcripts
-      </a>
-    </>
-  );
+export const useSaveSettings = routeAction$(async (data, request) => {
+  const section = typeof data.section === 'string' ? data.section : '';
+  if (!await getGuildAccess(request)) return request.fail(403, { section, message: 'You need Administrator permission to change these settings.' });
+  try {
+    const [metadata, db] = await Promise.all([getGuild(request, true), tursoDb(request)]);
+    if (isSetupSection(section)) {
+      const result = await saveGuildSetup(request, db, metadata, data);
+      return { section, ...result, failed: false };
+    }
+    await saveGuildSettings(db, metadata, data);
+    return { section, message: 'Settings saved.', failed: false };
+  }
+  catch (err) {
+    if (err instanceof InvalidSettings) return request.fail(400, { section, message: err.message });
+    if (err instanceof DiscordBotError) {
+      const message = err.status === 403 ? 'Sova is missing a Discord permission for this action.'
+        : err.status === 404 ? 'Discord could not find the selected message, channel, or command.'
+          : err.status === 429 ? 'Discord is rate limiting this action. Try again shortly.' : err.message;
+      return request.fail(err.status < 500 ? err.status : 503, { section, message });
+    }
+    console.error('Failed to save guild settings', err);
+    return request.fail(503, { section, message: 'Settings could not be saved. Try again.' });
+  }
 });
 
-const AuditLogs = component$(() => {
-  return (
-    <>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#audit-logs">
-        <Plus size={20} />
-        Add
-      </a>
-    </>
-  );
-});
-
-const CustomCommands = component$(() => {
-  return (
-    <>
-      <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#custom-commands">
-        <Plus size={20} />
-        Add
-      </a>
-    </>
-  );
-});
-
-export const useGuild = routeLoader$(async (props) => await getGuild(props));
 export default component$(() => {
-  const guildData = useGuild().value;
-  const { guild, channels, roles, settings } = guildData;
+  const { guild, channels, roles, settings, setup } = useGuild().value;
+  const action = useSaveSettings();
   const modalRef = useSignal<HTMLDialogElement>();
-  const settingsStore = useStore(settings);
-
-  const messageComponents = useSignal<APIMessageTopLevelComponent[]>([]);
+  const editingMessage = useSignal<'join' | 'leave'>('join');
+  const draft = useStore<{ components: APIMessageTopLevelComponent[] }>({ components: [] });
+  const selectedMessage = settings?.LeaveJoinMessage?.[editingMessage.value];
+  const textChannels = channels
+    .filter(item => item.type === ChannelType.GuildText || item.type === ChannelType.GuildAnnouncement)
+    .map(item => ({ id: item.id, name: `#${item.name}` }));
+  const categories = channels.filter(item => item.type === ChannelType.GuildCategory);
+  const guildRoles = roles.filter(role => role.id !== guild.id);
+  const ticket = settings?.Tickets;
 
   return (
     <section class="grid gap-2 sm:grid-cols-3 lg:grid-cols-4 mx-auto max-w-7xl min-h-svh">
-      <MobileMenu>
-        <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#general">
-          <Settings size={20} />
-          General
-        </a>
-        <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#tickets">
-          <Ticket size={20} />
-          Tickets
-        </a>
-        <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#audit-logs">
-          <Logs size={20} />
-          Audit Logs
-        </a>
-        <a class="lum-btn lum-bg-transparent rounded-lum-2" href="#custom-commands">
-          <Terminal size={20} />
-          Custom Commands
-        </a>
-      </MobileMenu>
+      <MobileMenu><MenuLinks /></MobileMenu>
       <Menu>
         <MenuCategory>
           <div q:slot="name" class="flex items-center gap-2 px-2 py-2 border-b border-gray-700">
             <Settings size={24} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-1 rounded" />
-            <p class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-lg">
-              General
-            </p>
+            <span class="font-semibold text-lg">Server Settings</span>
           </div>
-          <General />
-        </MenuCategory>
-        <MenuCategory>
-          <div q:slot="name" class="flex items-center gap-2 px-2 py-2 border-b border-gray-700">
-            <Ticket size={24} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-1 rounded" />
-            <p class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-lg">
-              Tickets
-            </p>
-          </div>
-          <Tickets />
-        </MenuCategory>
-        <MenuCategory>
-          <div q:slot="name" class="flex items-center gap-2 px-2 py-2 border-b border-gray-700">
-            <Logs size={24} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-1 rounded" />
-            <p class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-lg">
-              Audit Logs
-            </p>
-          </div>
-          <AuditLogs />
-        </MenuCategory>
-        <MenuCategory>
-          <div q:slot="name" class="flex items-center gap-2 px-2 py-2 border-b border-gray-700">
-            <Terminal size={24} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-1 rounded" />
-            <p class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-lg">
-              Custom Commands
-            </p>
-          </div>
-          <CustomCommands />
+          <MenuLinks />
         </MenuCategory>
       </Menu>
-      <div class="sm:col-span-2 lg:col-span-3 pt-35 sm:pt-25 pr-4 sm:pr-6 pl-2 sm:pl-3">
-
+      <div class="sm:col-span-2 lg:col-span-3 pt-35 sm:pt-25 pr-4 sm:pr-6 pl-2 sm:pl-3 flex flex-col gap-5">
         <div
           class="lum-card relative lum-bg-transparent"
         >
@@ -221,90 +172,113 @@ export default component$(() => {
           </div>
         </div>
 
-        <div class="flex items-center gap-4 pb-4 mt-5 mb-5 border-b border-gray-700" id="general">
-          <Settings size={48} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-2 rounded-lum" />
-          <h2 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-xl sm:text-2xl md:text-3xl">
-            General
-          </h2>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div class="lum-card" id="join-message">
-            <div class="flex items-center gap-3 px-2 pb-4 border-b border-gray-700">
-              <DoorOpen size={30} />
-              <h3 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-lg sm:text-xl md:text-2xl">
-                Join Message
-              </h3>
-            </div>
-            <div class="flex">
-              <button class="lum-btn rounded-lum-2" onClick$={() => {
-                messageComponents.value = settingsStore.LeaveJoinMessage?.join.message?.components ?? [];
-                modalRef.value?.showModal();
-              }}>
-                <Puzzle size={20} />
-                Open Message Builder
-              </button>
-            </div>
+        <section id="general" class="scroll-mt-24 flex flex-col gap-4">
+          <h2 class="font-semibold tracking-tighter text-xl sm:text-2xl">General</h2>
+          <div class="grid sm:grid-cols-2 gap-4">
+            {(['join', 'leave'] as const).map(event => {
+              const Icon = event === 'join' ? DoorOpen : DoorClosed;
+              return (
+                <div key={event} class="lum-card gap-3" id={`${event}-message`}>
+                  <h3 class="flex items-center gap-2 font-semibold text-lg">
+                    <Icon size={22} />
+                    {event === 'join' ? 'Join Message' : 'Leave Message'}
+                  </h3>
+                  <button type="button" class="lum-btn rounded-lum-2" onClick$={() => {
+                    const message = settings?.LeaveJoinMessage?.[event]?.message;
+                    editingMessage.value = event;
+                    draft.components = message ? JSON.parse(JSON.stringify(message.components)) : [];
+                    modalRef.value?.showModal();
+                  }}>
+                    <Puzzle size={20} />
+                    Open Message Builder
+                  </button>
+                </div>
+              );
+            })}
           </div>
-          <div class="lum-card" id="leave-message">
-            <div class="flex items-center gap-3 px-2 pb-4 border-b border-gray-700">
-              <DoorClosed size={30} />
-              <h3 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-lg sm:text-xl md:text-2xl">
-                Leave Message
-              </h3>
-            </div>
-            <div class="flex">
-              <button class="lum-btn rounded-lum-2" onClick$={() => {
-                messageComponents.value = settingsStore.LeaveJoinMessage?.leave.message?.components ?? [];
-                modalRef.value?.showModal();
-              }}>
-                <Puzzle size={20} />
-                Open Message Builder
-              </button>
-            </div>
+          <div class="lum-card gap-4">
+            <h3 class="font-semibold text-lg">Suggestions</h3>
+            <GuildSettingsForm action={action} section="suggestions">
+              <SettingsSelect label="Suggestion channel" name="channel" options={textChannels} current={settings?.Suggestions?.channelId} empty="Channel where the command is used" />
+              <SettingsToggle label="Create a discussion thread for each suggestion" name="threads" checked={settings?.Suggestions?.threads !== false} />
+            </GuildSettingsForm>
           </div>
-        </div>
-        <div class="flex items-center gap-4 pb-4 mt-5 mb-5 border-b border-gray-700" id="tickets">
-          <Ticket size={48} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-2 rounded-lum" />
-          <h2 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-xl sm:text-2xl md:text-3xl">
-            Tickets
-          </h2>
-        </div>
+          <div class="lum-card gap-4">
+            <h3 class="font-semibold text-lg">Moderation and Messages</h3>
+            <GuildSettingsForm action={action} section="general">
+              <SettingsSelect label="Moderation and suggestion decision log channel" name="channel" options={textChannels} current={settings?.LogChannelId} empty="Disabled" />
+              <label class="flex flex-col gap-1">
+                <span>Shorten messages at this many lines</span>
+                <input class="lum-input rounded-lum-2" type="number" name="lines" min="0" max="2000" required value={settings?.ShortenAfterLines ?? 0} />
+                <span class="text-sm text-lum-text-secondary">Use 0 to disable shortening.</span>
+              </label>
+            </GuildSettingsForm>
+          </div>
+        </section>
 
-        <div class="flex items-center gap-4 pb-4 mt-5 mb-5 border-b border-gray-700" id="audit-logs">
-          <Logs size={48} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-2 rounded-lum" />
-          <h2 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-xl sm:text-2xl md:text-3xl">
-            Audit Logs
-          </h2>
-        </div>
+        <section id="voice-chats" class="lum-card gap-4 scroll-mt-24">
+          <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Mic size={24} /> Personal Voice Channels</h2>
+          <GuildSettingsForm action={action} section="voicechats">
+            <SettingsSelect label="Category" name="category" options={categories} current={settings?.VoiceChats?.categoryId} empty="No category" />
+            <SettingsToggle label="Make new personal voice channels public" name="public" checked={settings?.VoiceChats?.public} />
+          </GuildSettingsForm>
+        </section>
 
-        <div class="flex items-center gap-4 pb-4 mt-5 mb-5 border-b border-gray-700" id="custom-commands">
-          <Terminal size={48} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-2 rounded-lum" />
-          <h2 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-xl sm:text-2xl md:text-3xl">
-            Custom Commands
-          </h2>
-        </div>
+        <section id="tickets" class="lum-card gap-4 scroll-mt-24">
+          <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Ticket size={24} /> Tickets</h2>
+          <GuildSettingsForm action={action} section="tickets">
+            <SettingsToggle label="Allow members to open tickets" name="enabled" checked={ticket?.enabled !== false} />
+            <div class="grid sm:grid-cols-2 gap-4">
+              <SettingsSelect label="Ticket panel controls" name="mode" current={ticket?.mode ?? 'buttons'} options={[{ id: 'buttons', name: 'Buttons' }, { id: 'reactions', name: 'Reactions' }]} />
+              <SettingsSelect label="Category" name="category" current={ticket?.categoryId} options={categories} empty="No category" />
+              <SettingsSelect label="Staff access role" name="staff" current={ticket?.roleId} options={guildRoles} empty="Administrators only" />
+              <SettingsSelect label="Transcript channel" name="transcripts" current={ticket?.logChannelId} options={textChannels} empty="No transcript channel" />
+              <SettingsSelect label="Mention when a ticket opens" name="ping" current={ticket?.mention} options={[{ id: 'here', name: '@here' }, { id: 'everyone', name: '@everyone' }, ...guildRoles]} empty="No mention" />
+            </div>
+            <SettingsToggle label="Number ticket channels instead of using usernames" name="numbered" checked={ticket?.numbered !== false} />
+            <SettingsToggle label="Close tickets after 24 hours of inactivity at the daily check" name="autoClose" checked={ticket?.autoClose} />
+          </GuildSettingsForm>
+          <div class="border-t border-gray-700 pt-4 flex flex-col gap-3">
+            <h3 class="font-semibold text-lg">Publish a Ticket Panel</h3>
+            <GuildSettingsForm action={action} section="ticket-panel" submitLabel="Post panel">
+              <SettingsSelect label="Post to channel" name="channel" options={textChannels} empty="Choose a channel" required />
+            </GuildSettingsForm>
+          </div>
+        </section>
 
+        <section id="audit-logs" class="lum-card gap-4 scroll-mt-24">
+          <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Logs size={24} /> Audit Logs</h2>
+          <GuildSettingsForm action={action} section="audit">
+            <SettingsSelect label="Default destination for all events" name="all" options={textChannels} current={settings?.AuditLogs?.all} empty="Disabled" />
+            {auditGroups.map(group => (
+              <details key={group.label} class="border border-gray-700 rounded-lum-2 px-3 py-2">
+                <summary class="cursor-pointer font-medium">{group.label}</summary>
+                <div class="grid sm:grid-cols-2 gap-4 my-3">
+                  {group.items.map(([id, label]) => (
+                    <SettingsSelect key={id} label={label} name={id} options={textChannels} current={settings?.AuditLogs?.[id]} empty="Use default destination" />
+                  ))}
+                </div>
+              </details>
+            ))}
+          </GuildSettingsForm>
+        </section>
+        <GuildAutomation setup={setup} autoReactions={settings?.Reactions ?? null} action={action}
+          channels={textChannels} roles={guildRoles.filter(role => !role.managed)} />
       </div>
 
-      <dialog ref={modalRef}
-        class={{
-          'm-auto hidden open:flex text-lum-text lum-card lum-bg-gray-950/80 backdrop-blur-xl': true,
-          'open:animate-in open:fade-in open:slide-in-from-top-8 open:anim-duration-300': true,
-          'animate-out fade-out slide-in-from-top-8 anim-duration-300': true,
-        }}>
-        <div class="flex items-center gap-4 mb-6">
-          <Puzzle size={40} class="bg-linear-to-t from-purple-200/20 to-blue-200/20 p-2 rounded-lum" />
-          <h2 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-xl sm:text-2xl md:text-3xl">
-            Message Builder
-          </h2>
-          <button class="lum-btn lum-bg-transparent hover:lum-bg-red-500 absolute top-4 right-4" onClick$={() => {
-            modalRef.value?.close();
-          }}>
-            <X size={20} />
-          </button>
+      <dialog ref={modalRef} class="m-auto hidden open:flex flex-col max-w-[min(95vw,70rem)] max-h-[90vh] overflow-auto text-lum-text lum-card lum-bg-gray-950/95 backdrop-blur-xl">
+        <div class="flex items-center gap-3">
+          <Puzzle size={28} />
+          <h2 class="font-semibold tracking-tighter text-xl sm:text-2xl">{editingMessage.value === 'join' ? 'Join' : 'Leave'} Message</h2>
+          <button type="button" aria-label="Close message builder" class="lum-btn lum-bg-transparent ml-auto" onClick$={() => modalRef.value?.close()}><X size={20} /></button>
         </div>
-        <MessageBuilder components={messageComponents.value} />
+        <MessageBuilder components={draft.components} />
+        <GuildSettingsForm key={editingMessage.value} action={action} section={editingMessage.value}>
+          <input type="hidden" name="components" value={JSON.stringify(draft.components)} />
+          <SettingsSelect label="Destination" name="channel" options={textChannels} current={selectedMessage?.channelId} empty="Discord system channel" />
+          <SettingsToggle label="Send this message" name="enabled" checked={!!selectedMessage?.message} />
+          <p class="text-sm text-lum-text-secondary">Use {'{USER MENTION}'} or {'{USER TAG}'} to include the member in the message.</p>
+        </GuildSettingsForm>
       </dialog>
     </section>
   );

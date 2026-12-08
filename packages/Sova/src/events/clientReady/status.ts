@@ -3,7 +3,7 @@ import { ActivityType, Client } from 'discord.js';
 import ms from 'ms';
 
 import packageJSON from '../../../package.json' with { type: 'json' };
-import { lastStarted } from '~/index';
+import { lastStarted } from '~/util/misc/runtime';
 
 export default async (client: Client<true>) => {
   client.user.setPresence({ activities: [{ name: 'Just Restarted!', type: ActivityType.Playing }], status: 'dnd' });
