@@ -117,3 +117,18 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Local environment, Wrangler state and private keys
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+*.p12
+*.pfx
+*.key
+*.jks
+*.keystore

@@ -59,7 +59,7 @@
         "@eslint/js": "^10.0.1",
         "@libsql/client": "^0.17.3",
         "@luminescent/icons-qwik": "0.1.1",
-        "@luminescent/ui": "^7.0.0",
+        "@luminescent/ui": "^7.2.2",
         "@luminescent/ui-qwik": "7.0.0-2",
         "@qwik.dev/core": "2.0.0-rc.6",
         "@qwik.dev/router": "2.0.0-rc.6",
@@ -303,7 +303,7 @@
 
     "@luminescent/icons-qwik": ["@luminescent/icons-qwik@0.1.1", "", {}, "sha512-W69uzPt9qAhqShl74bma9yzRqXv8FNJLz3R/R6vC4Z5rXYaZJ4W2fcITOUX33WBmKIlq6YNPrm6rWWY6tfMikw=="],
 
-    "@luminescent/ui": ["@luminescent/ui@7.0.0", "", {}, "sha512-ksFbgW07OQSsLcYcaQ84JtVco+CbzBIV8TkXDYqHG5wkoMKZUtdB/BSVqGnBuBVSnqFkokHKeHAQVjYM6JxM2g=="],
+    "@luminescent/ui": ["@luminescent/ui@7.2.2", "", {}, "sha512-QAtQgtz/Of38mBAWt6pr0hK030Y8fjxFCTyktQgA4lmbDawkMFVNUZ/AmI0d2KhNMXUYt2b3XnCkH8cfiTUjfg=="],
 
     "@luminescent/ui-qwik": ["@luminescent/ui-qwik@7.0.0-2", "", { "peerDependencies": { "@luminescent/ui": "6.8.3-1" } }, "sha512-Hyp64qzRRaI0SExLDWGmdnc/2iJZDfear7u5WhAre/nxe5D5NPB3g7D2PoVIENyLeK2S6WMfuFo2VpS+5QlqcQ=="],
 

@@ -45,7 +45,7 @@
     "@eslint/js": "^10.0.1",
     "@libsql/client": "^0.17.3",
     "@luminescent/icons-qwik": "0.1.1",
-    "@luminescent/ui": "^7.0.0",
+    "@luminescent/ui": "^7.2.2",
     "@luminescent/ui-qwik": "7.0.0-2",
     "@qwik.dev/core": "2.0.0-rc.6",
     "@qwik.dev/router": "2.0.0-rc.6",
