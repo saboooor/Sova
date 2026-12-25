@@ -30,12 +30,6 @@
   --color-discord-900: #202225;
 }
 
-@supports (corner-shape: squircle) {
-  :root {
-    --lum-border-radius: 4rem;
-  }
-}
-
 html {
   font-family: var(--font-display);
   overflow: overlay;
