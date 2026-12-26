@@ -89,3 +89,27 @@ test('staff replies only reach the user identified by a bot-authored starter and
   await assert.rejects(relay(client, message(2, thread)), /DMs disabled/);
   assert.deepEqual(delivered, [recipient.id]);
 });
+
+test('a slow staff reply cannot be overtaken by the next message in its thread', async () => {
+  const delivered: string[] = [];
+  const client = {
+    user: bot,
+    users: {
+      fetch: async () => ({
+        async send({ content }: { content: string }) {
+          if (content === 'message 1') await new Promise(resolve => setImmediate(resolve));
+          delivered.push(content);
+        },
+      }),
+    },
+  } as unknown as Client<true>;
+  const thread = {
+    id: 'thread', isThread: () => true, parentId: forumId, client,
+    fetchStarterMessage: async () => ({
+      author: bot,
+      components: [{ type: ComponentType.Container, components: [{}, {}, { type: ComponentType.TextDisplay, content: recipient.id }] }],
+    }),
+  };
+  await Promise.all([relay(client, message(1, thread)), relay(client, message(2, thread))]);
+  assert.deepEqual(delivered, ['message 1', 'message 2']);
+});

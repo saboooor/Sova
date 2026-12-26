@@ -43,11 +43,12 @@ export default async (client: Client<true>, message: Message) => {
   if (message.author.bot || message.webhookId || message.system) return;
   const { channel, author } = message;
   if (channel.isThread() && channel.parentId === forumId) {
-    const id = await recipientId(channel);
-    if (!id) return;
-    const user = await client.users.fetch(id);
-    if (!user.bot) await user.send(relayPayload(message));
-    return;
+    return runSerially(`dm-reply:${channel.id}`, async () => {
+      const id = await recipientId(channel);
+      if (!id) return;
+      const user = await client.users.fetch(id);
+      if (!user.bot) await user.send(relayPayload(message));
+    });
   }
   if (channel.type !== ChannelType.DM) return;
 
