@@ -1,7 +1,8 @@
-import { component$, useStore, useVisibleTask$ } from '@qwik.dev/core';
+import { component$, useSignal } from '@qwik.dev/core';
 import { DocumentHead, Link, routeLoader$ } from '@qwik.dev/router';
 import { getBotAndUserGuilds } from '~/utils/discord';
 import { getSessionFn } from '~/utils/auth';
+import { filterGuilds } from '~/utils/filterGuilds';
 
 // returns guilds with mutual property indicating if the bot is in the guild or not
 export const useGuilds = routeLoader$(async (requestEvent) => {
@@ -19,15 +20,10 @@ export const useGuilds = routeLoader$(async (requestEvent) => {
 
 export default component$(() => {
   const guilds = useGuilds().value;
-  const store = useStore({
-    dev: undefined as boolean | undefined,
-    GuildList: guilds,
-  });
-
-  // eslint-disable-next-line qwik/no-use-visible-task
-  useVisibleTask$(() => {
-    store.dev = document.cookie.includes('branch=dev');
-  });
+  const query = useSignal('');
+  const input = useSignal<HTMLInputElement>();
+  const { managed, invitable } = filterGuilds(guilds, query.value);
+  const count = managed.length + invitable.length;
 
   return (
     <section class="flex flex-col mx-auto max-w-6xl px-6 items-center justify-center min-h-svh pt-32"
@@ -39,12 +35,25 @@ export default component$(() => {
           Select a Server
         </h1>
         <p class="tracking-tight font-light text-xl/8 md:text-2xl/10 xl:text-3xl/12 animate-in fade-in motion-safe:slide-in-from-top-16 motion-safe:anim-duration-800 drop-shadow-md text-lum-text-secondary">
-          to open the dashboard for
+          {guilds.length ? 'Open the dashboard or invite Sova.' : 'You need to own a server or have Administrator permission to manage it.'}
         </p>
       </div>
+      {guilds.length > 0 && <>
+        <div class="flex gap-2 w-full max-w-lg mt-6">
+          <input ref={input} type="search" class="lum-input rounded-lum-2 flex-1 min-w-0"
+            aria-label="Search servers by name or ID" placeholder="Search by name or server ID" bind:value={query} />
+          <button type="button" class="lum-btn rounded-lum-2" disabled={!query.value} onClick$={() => {
+            query.value = '';
+            input.value?.focus();
+          }}>Clear</button>
+        </div>
+        <p role="status" class="mt-2 text-lum-text-secondary">
+          {count ? `${count} ${count === 1 ? 'server' : 'servers'}` : 'No servers match your search.'}
+        </p>
+      </>}
       <div class="flex gap-4 flex-row mt-6 flex-wrap justify-center">
         {
-          store.GuildList.filter(guild => guild.mutual).map(guild => {
+          managed.map(guild => {
             const guildIcon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}` : 'https://cdn.discordapp.com/embed/avatars/0.png';
             return (
               <Link key={guild.id} href={`/dashboard/${guild.id}`}
@@ -68,10 +77,10 @@ export default component$(() => {
           })
         }
       </div>
-      {store.GuildList.filter(guild => !guild.mutual).length > 0 && <>
+      {invitable.length > 0 && <>
         <div class="text-center mt-16">
           <h2 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-2xl/9 sm:text-4xl/14 md:text-5xl/18 motion-safe:slide-in-from-top-16 animate-in fade-in motion-safe:anim-duration-600">
-            More Servers
+            {managed.length ? 'More Servers' : 'Invite Sova'}
           </h2>
           <p class="tracking-tight font-light text-lg/8 md:text-xl/10 xl:text-2xl/12 animate-in fade-in motion-safe:slide-in-from-top-16 motion-safe:anim-duration-800 drop-shadow-md text-lum-text-secondary">
             These servers don't have Sova yet! Select a server to invite Sova to.
@@ -79,7 +88,7 @@ export default component$(() => {
         </div>
         <div class="flex flex-wrap justify-center gap-2 mt-6 ">
           {
-            store.GuildList.filter(guild => !guild.mutual).map(guild => {
+            invitable.map(guild => {
               const guildIcon = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}` : 'https://cdn.discordapp.com/embed/avatars/0.png';
               return (
                 <Link key={guild.id} href={`/invite?guild=${guild.id}`}
