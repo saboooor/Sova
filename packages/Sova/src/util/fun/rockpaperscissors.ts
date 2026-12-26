@@ -49,7 +49,8 @@ export default async function createRPS(user: User, opponent: User, interaction:
         .setThumbnailAccessory(thumb => thumb.setURL(avatar.displayAvatarURL())),
       )
       .addSeparatorComponents(separator => separator);
-    if (result) {
+    // The persistent rematch handler only runs in cached guilds.
+    if (result && interaction.inCachedGuild()) {
       panel.addSectionComponents(section => section
         .addTextDisplayComponents(text => text.setContent(result))
         .setButtonAccessory(button => button
@@ -57,6 +58,7 @@ export default async function createRPS(user: User, opponent: User, interaction:
           .setEmoji({ id: RefreshCw.id }).setLabel('Play Again').setStyle(ButtonStyle.Secondary)),
       );
     }
+    else if (result) panel.addTextDisplayComponents(text => text.setContent(result));
     else {
       const waiting = players.filter(player => !choices.has(player.id));
       panel.addActionRowComponents(row => row.addComponents(options.map(key => new ButtonBuilder()

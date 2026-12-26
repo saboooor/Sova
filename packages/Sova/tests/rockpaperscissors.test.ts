@@ -5,7 +5,7 @@ import { type ButtonInteraction, MessageFlags, type User } from 'discord.js';
 import createRPS from '../src/util/fun/rockpaperscissors';
 import runSerially from '../src/util/guild/runSerially';
 
-async function round(bot = false, cached = true) {
+async function round(bot = false, cached = true, inGuild = true) {
   const player = (id: string, bot = false) => ({
     id, bot, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://cdn.discordapp.com/embed/avatars/0.png',
   }) as unknown as User;
@@ -36,6 +36,7 @@ async function round(bot = false, cached = true) {
   };
   const interaction = {
     user: bot ? first : second, id: 'rematch',
+    inCachedGuild: () => inGuild && cached,
     async editReply(payload: unknown) {
       boards.push(JSON.stringify(payload));
       return message;
@@ -58,8 +59,18 @@ test('uncached channels use the interaction for moves and expiry before its toke
   collector.stop('time');
   await flush();
   assert.match(boards.at(-1)!, /Time ran out/);
+  assert.doesNotMatch(boards.at(-1)!, /rockpaperscissors_again/);
   assert.equal(channelEdits(), 0);
   assert.ok(timeout > 0 && timeout < 15 * 60_000);
+});
+
+test('a completed DM round shows the result without a guild-only rematch button', async () => {
+  const { play, flush, boards } = await round(false, true, false);
+  play('one', 'rock');
+  play('two', 'scissors');
+  await flush();
+  assert.match(boards.at(-1)!, /<@one> wins/);
+  assert.doesNotMatch(boards.at(-1)!, /rockpaperscissors_again/);
 });
 
 test('a rematch initiated by player two still waits for both players', async () => {
