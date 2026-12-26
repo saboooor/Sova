@@ -1,11 +1,15 @@
 import type { RequestHandler } from '@qwik.dev/router';
-import { eq } from 'drizzle-orm/sql/expressions/conditions';
+import { eq, lte, or } from 'drizzle-orm';
 import { tursoDb } from '~/utils/drizzle';
 import { sessions } from '@sova/drizzle-schema';
 
 export const onGet: RequestHandler = async (requestEvent) => {
   const { url, redirect, cookie, env } = requestEvent;
   const code = url.searchParams.get('code');
+  if (url.searchParams.has('error')) {
+    cookie.delete('oauth_state', { path: '/' });
+    throw redirect(302, '/');
+  }
   if (!code) {
     const state = crypto.randomUUID();
     cookie.set('oauth_state', state, {
@@ -51,8 +55,9 @@ export const onGet: RequestHandler = async (requestEvent) => {
       },
     });
     const oauthData = await tokenResponseData.json();
-    if (oauthData.error) {
-      throw new Error(`OAuth token exchange failed: ${oauthData.error_description || oauthData.error}`);
+    if (!tokenResponseData.ok || !oauthData.access_token || !oauthData.refresh_token
+      || !Number.isSafeInteger(oauthData.expires_in) || oauthData.expires_in <= 0) {
+      throw new Error('OAuth token exchange failed');
     }
     const res = await fetch('https://discord.com/api/v10/users/@me', { headers: { authorization: `${oauthData.token_type} ${oauthData.access_token}` } });
     if (!res.ok) {
@@ -61,57 +66,40 @@ export const onGet: RequestHandler = async (requestEvent) => {
     const userdata = await res.json();
 
     const db = await tursoDb(requestEvent);
-    const session = await db.select()
-      .from(sessions)
-      .where(
-        eq(sessions.discordId, userdata.id),
-      )
-      .get();
-
-    let sessionId: string;
-    if (!session) {
-      sessionId = crypto.randomUUID();
-
-      await db.insert(sessions)
-        .values({
-          sessionId: sessionId,
-          discordId: userdata.id,
-          accessToken: oauthData.access_token,
-          refreshToken: oauthData.refresh_token,
-          expiresAt: new Date(Date.now() + oauthData.expires_in * 1000),
-          scope: oauthData.scope,
-          pfp: userdata.avatar
-            ? `https://cdn.discordapp.com/avatars/${userdata.id}/${userdata.avatar}`
-            : null,
-          accent: userdata.banner_color,
-        })
-        .run();
-    }
-    else {
-      sessionId = session.sessionId;
-
-      await db.update(sessions)
-        .set({
-          accessToken: oauthData.access_token,
-          refreshToken: oauthData.refresh_token,
-          expiresAt: new Date(Date.now() + oauthData.expires_in * 1000),
-        })
-        .where(eq(sessions.discordId, userdata.id))
-        .run();
-    };
+    const previous = cookie.get('sessionid')?.value;
+    const sessionId = crypto.randomUUID();
+    const now = new Date();
+    // Retire this browser's session without renewing old IDs on other devices.
+    await db.batch([
+      db.delete(sessions).where(or(
+        lte(sessions.expiresAt, now),
+        previous ? eq(sessions.sessionId, previous) : undefined,
+      )),
+      db.insert(sessions).values({
+        sessionId,
+        discordId: userdata.id,
+        accessToken: oauthData.access_token,
+        refreshToken: oauthData.refresh_token,
+        expiresAt: new Date(now.getTime() + oauthData.expires_in * 1000),
+        scope: oauthData.scope,
+        pfp: userdata.avatar
+          ? `https://cdn.discordapp.com/avatars/${userdata.id}/${userdata.avatar}`
+          : null,
+        accent: userdata.banner_color,
+      }),
+    ]);
 
     cookie.set('sessionid', sessionId, {
       path: '/',
       httpOnly: true,
       secure: true,
       sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: oauthData.expires_in,
     });
 
   } catch (error) {
     console.error(error);
     throw redirect(302, `/?error=${error instanceof Error ? encodeURIComponent(error.message) : 'Unknown error'}`);
   }
-  const href = cookie.get('redirecturl')?.value;
-  throw redirect(302, href ?? '/');
+  throw redirect(302, '/');
 };
