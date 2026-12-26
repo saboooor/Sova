@@ -3,7 +3,7 @@ import { textChannel } from './channels';
 import { getGuildSettings } from './settings';
 
 export default async function memberMessage(member: GuildMember | PartialGuildMember, event: 'join' | 'leave') {
-  const config = (await getGuildSettings(member.guild.id))?.LeaveJoinMessage?.[event];
+  const config = (await getGuildSettings(member.guild.id, { fresh: true }))?.LeaveJoinMessage?.[event];
   if (!config?.message || !config.message.components.length) return;
   const channel = config.channelId ? textChannel(member.guild, config.channelId) : member.guild.systemChannel;
   if (!channel) return;
