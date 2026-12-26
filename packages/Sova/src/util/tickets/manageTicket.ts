@@ -23,6 +23,7 @@ export default async function manageTicket(
   source: GuildTextBasedChannel | null,
   operation: TicketOperation,
   target?: GuildMember | null,
+  closeReason?: string | null,
 ) {
   const channel = source?.isThread() ? source.parent : source;
   if (channel?.type !== ChannelType.GuildText) return 'Use this action in a ticket channel.';
@@ -82,6 +83,8 @@ export default async function manageTicket(
       await channel.edit({ name: channel.name.replace(/^ticket-/, 'closed-'), permissionOverwrites: permissions });
       await db.update(tickets).set({ closed: true, voiceId: null }).where(where);
       const embed = new EmbedBuilder().setTitle(`Closed ${channel.name}`).setDescription(`Closed by ${member}.`);
+      const reason = closeReason?.trim();
+      if (reason) embed.addFields({ name: 'Reason', value: reason.slice(0, 1024) });
       try {
         const chunks = await getMessages<true>(channel, 'infinite');
         const messages = new Collection<string, Message<true>>().concat(...chunks);
