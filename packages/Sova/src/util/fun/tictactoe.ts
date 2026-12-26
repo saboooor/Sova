@@ -96,10 +96,12 @@ export default async function createTicTacToe(xUser: User, oUser: User, interact
         collector.stop('finished');
         return;
       }
-      if (!oUser.bot && input.channel?.isSendable()) {
-        const ping = await input.channel.send({ content: `${players[turn]}`, allowedMentions: { users: [players[turn].id] } });
-        await ping.delete();
-      }
+      return cells;
+    }).then(async moved => {
+      // A slow notification must not block acknowledgement of the next move.
+      if (board !== moved || collector.ended || oUser.bot || !input.channel?.isSendable()) return;
+      const ping = await input.channel.send({ content: `${players[turn]}`, allowedMentions: { users: [players[turn].id] } });
+      await ping.delete();
     }).catch(err => logger.warn(err));
   });
 

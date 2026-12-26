@@ -39,9 +39,9 @@ async function game(bot = false, roll = 0.99) {
     .slice(2, 5).flatMap((row: { components: unknown[] }) => row.components) as {
       custom_id: string; emoji: { id: string }; disabled: boolean; style: ButtonStyle;
     }[];
-  const move = async (id: string, index: number) => {
+  const move = async (id: string, index: number, channel?: unknown) => {
     events.emit('collect', {
-      user: { id }, customId: cells()[index]!.custom_id, update,
+      user: { id }, customId: cells()[index]!.custom_id, update, channel,
       reply: async ({ content }: { content: string }) => rejections.push(content),
     });
     await runSerially('tictactoe:board', async () => {});
@@ -83,6 +83,20 @@ test('out-of-turn, occupied and overlapping moves cannot advance the game', asyn
   assert.equal(rejections.length, 3);
   assert.equal(cells()[0]?.emoji.id, X.id);
   assert.equal(cells()[2]?.emoji.id, Circle.id);
+});
+
+test('a pending turn ping does not block the next legal move', async () => {
+  const { move, cells } = await game();
+  const pending = Promise.withResolvers<void>();
+  const channel = { isSendable: () => true, send: async () => ({ delete: () => pending.promise }) };
+  const first = move('x', 0, channel);
+  await new Promise(resolve => setImmediate(resolve));
+  const second = move('o', 1);
+  await new Promise(resolve => setImmediate(resolve));
+  const mark = cells()[1]?.emoji.id;
+  pending.resolve();
+  await Promise.all([first, second]);
+  assert.equal(mark, Circle.id);
 });
 
 test('a double click against the bot consumes just one human turn', async () => {
