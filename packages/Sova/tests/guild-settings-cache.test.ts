@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createClient, type InStatement } from '@libsql/client';
 import { getTableColumns } from 'drizzle-orm';
+import type { GuildMember } from 'discord.js';
 
 const local = createClient({ url: 'file::memory:' });
 let settings: typeof import('../src/util/guild/settings');
@@ -59,6 +60,17 @@ test('creating a settings row or clearing the cache invalidates the old result',
   await local.execute({ sql: 'UPDATE settings SET ShortenAfterLines = 10 WHERE Id = ?', args: ['new'] });
   settings.clearGuildSettings('new');
   assert.equal((await settings.getGuildSettings('new'))?.ShortenAfterLines, 10);
+});
+
+test('a dashboard change to ticket access takes effect before the cache expires', async () => {
+  const { default: openTicket } = await import('../src/util/tickets/openTicket');
+  const id = 'tickets';
+  await local.execute({ sql: 'INSERT INTO settings (Id, Tickets) VALUES (?, ?)', args: [id, '{"enabled":true}'] });
+  assert.equal((await settings.getGuildSettings(id))?.Tickets?.enabled, true);
+  await local.execute({ sql: 'UPDATE settings SET Tickets = ? WHERE Id = ?', args: ['{"enabled":false}', id] });
+  const member = { id: 'caller', guild: { id, members: {} } } as GuildMember;
+  assert.equal(await openTicket(member), 'Tickets are disabled in this server.');
+  assert.equal((await settings.getGuildSettings(id))?.Tickets?.enabled, false);
 });
 
 test('failed queries can be retried immediately', async () => {

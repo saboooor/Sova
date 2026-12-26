@@ -4,9 +4,11 @@ import { db, settings } from '~/util/db/drizzle';
 type GuildSettings = typeof settings.$inferSelect;
 const configCache = new Map<string, { expires: number; config: Promise<GuildSettings | undefined> }>();
 
-export function getGuildSettings(guildId: string) {
+export function getGuildSettings(guildId: string, { fresh = false } = {}) {
   const cached = configCache.get(guildId);
-  if (cached && cached.expires > Date.now()) return cached.config;
+  // Dashboard writes happen in a separate process. Refresh before applying
+  // access rules or selecting a destination for private logs.
+  if (!fresh && cached && cached.expires > Date.now()) return cached.config;
 
   // A Drizzle query executes again on every await, including the rejection handler.
   const config = db.query.settings.findFirst({ where: eq(settings.Id, guildId) }).execute();
