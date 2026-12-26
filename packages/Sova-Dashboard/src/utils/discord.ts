@@ -28,24 +28,43 @@ interface guildData {
   roles: APIRole[],
 }
 
-const guildCache = new Map<string, { data: guildData; expires: number }>();
+interface GuildCacheEntry { data?: guildData; expires: number }
+const guildCache = new Map<string, GuildCacheEntry>();
+
 export async function getGuild(requestEvent: RequestEventBase, noCache = false) {
   const guildId = requestEvent.params.guildId;
   const cached = guildCache.get(guildId);
-  if (!noCache && cached && cached.expires > Date.now()) return cached.data;
-  const data = await fetchGuildMetadata(guildId, requestEvent);
-  guildCache.set(guildId, { data, expires: Date.now() + 30_000 });
-  return data;
+  const now = Date.now();
+  if (!noCache && cached?.data && cached.expires > now) return cached.data;
+
+  // Entries are inserted in expiry order. Keep only data in the shared cache,
+  // so each Worker request owns its own network operations.
+  for (const [id, entry] of guildCache) {
+    if (entry.expires > now) break;
+    guildCache.delete(id);
+  }
+  guildCache.delete(guildId);
+  const entry: GuildCacheEntry = { expires: now + 30_000 };
+  guildCache.set(guildId, entry);
+  try {
+    // A newer refresh replaces the entry. An older request finishing last
+    // can only update its own detached object.
+    entry.data = await fetchGuildMetadata(guildId, requestEvent);
+    return entry.data;
+  }
+  catch (err) {
+    if (guildCache.get(guildId) === entry) guildCache.delete(guildId);
+    throw err;
+  }
 }
 
 async function fetchGuildMetadata(guildId: string, requestEvent: RequestEventBase) {
-  const [guild, channels, roles] = await Promise.all([
+  const [guild, channels] = await Promise.all([
     fetchData<APIGuild>(`https://discord.com/api/v10/guilds/${guildId}?with_counts=true`, requestEvent),
     fetchData<RESTGetAPIGuildChannelsResult>(`https://discord.com/api/v10/guilds/${guildId}/channels`, requestEvent),
-    fetchData<APIRole[]>(`https://discord.com/api/v10/guilds/${guildId}/roles`, requestEvent),
   ]);
 
-  roles.sort((a, b) => b.position - a.position);
+  const roles = [...guild.roles].sort((a, b) => b.position - a.position);
   const position = (channel: RESTGetAPIGuildChannelsResult[number]) =>
     'position' in channel && typeof channel.position === 'number' ? channel.position : 0;
   channels.sort((a, b) => position(a) - position(b));
