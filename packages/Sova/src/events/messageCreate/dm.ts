@@ -1,150 +1,100 @@
-import { AttachmentBuilder, Client, ComponentType, ContainerBuilder, ForumChannel, Message, MessageFlags } from 'discord.js';
+import { type AnyThreadChannel, AttachmentBuilder, ChannelType, type Client, ComponentType, ContainerBuilder, type Message, MessageFlags } from 'discord.js';
+import runSerially from '~/util/guild/runSerially';
 import getMessages from '~/util/messages/getMessages';
 import { sendAs } from '~/util/misc/sendAs';
 
-export default async (client: Client, message: Message<false>) => {
-  // get forum channel
-  const guildId = '811354612547190794';
-  const forumId = '1509039866317504666';
-  const forum = client.guilds.cache.get(guildId)!.channels.cache.get(forumId) as ForumChannel;
+const guildId = '811354612547190794';
+const forumId = '1509039866317504666';
 
-  // Check if channel is DM for recieving, or if it's a thread in the forum for sending from the bot
-  if (!message.channel.isDMBased() && message.channel.parent?.id != forumId) return;
+const recipients = new WeakMap<AnyThreadChannel, string>();
 
-  // Gather all attachments in the message and convert them to AttachmentBuilders so they can be sent in the thread or DM
-  const files = [];
-  for (const attachment of message.attachments) {
-    const response = await fetch(attachment[1].url, { method: 'GET' });
-    const arrayBuffer = await response.arrayBuffer();
-    const img = new AttachmentBuilder(Buffer.from(arrayBuffer))
-      .setName(attachment[1].name);
-    files.push(img);
+async function recipientId(thread: AnyThreadChannel) {
+  const known = recipients.get(thread);
+  if (known) return known;
+  const starter = await thread.fetchStarterMessage();
+  if (starter?.author.id !== thread.client.user.id) return;
+  const container = starter.components[0];
+  if (container?.type !== ComponentType.Container) return;
+  const recipient = container.components[2];
+  if (recipient?.type !== ComponentType.TextDisplay || !/^\d{17,20}$/.test(recipient.content)) return;
+  recipients.set(thread, recipient.content);
+  return recipient.content;
+}
+
+function relayPayload(message: Message) {
+  return {
+    content: message.content || '\u200b',
+    files: message.attachments.map(file => new AttachmentBuilder(file.url, { name: file.name })),
+    embeds: message.embeds,
+    components: message.components,
+    allowedMentions: { parse: [] },
+  };
+}
+
+function forwardToThread(thread: AnyThreadChannel, message: Message) {
+  return sendAs(thread, {
+    ...relayPayload(message),
+    username: message.author.username,
+    avatarURL: message.author.avatarURL() ?? undefined,
+  });
+}
+
+export default async (client: Client<true>, message: Message) => {
+  if (message.author.bot || message.webhookId || message.system) return;
+  const { channel, author } = message;
+  if (channel.isThread() && channel.parentId === forumId) {
+    const id = await recipientId(channel);
+    if (!id) return;
+    const user = await client.users.fetch(id);
+    if (!user.bot) await user.send(relayPayload(message));
+    return;
   }
+  if (channel.type !== ChannelType.DM) return;
 
-  // If channel is DM, send the dm to the dms channel
-  if (message.channel.isDMBased()) {
-    // Get the recipient of the dm
-    const recipient = 'recipient' in message.channel ? message.channel.recipient : null;
-    if (!recipient) return;
-
-    // Check if a thread already exists for this user in the foru
-    const matches = await Promise.all(
-      forum.threads.cache.values().map(async (t) => {
-        const startMessage = await t.fetchStarterMessage();
-        if (!startMessage) return null;
-
-        const container =
-          startMessage.components[0]?.type === ComponentType.Container
-            ? startMessage.components[0]
-            : null;
-
-        const textDisplay =
-          container?.components[2]?.type === ComponentType.TextDisplay
-            ? container.components[2]
-            : null;
-
-        return textDisplay?.content === recipient.id ? t : null;
-      }),
-    );
-
+  const forum = client.guilds.cache.get(guildId)?.channels.cache.get(forumId);
+  if (forum?.type !== ChannelType.GuildForum) return;
+  await runSerially(`dm:${author.id}`, async () => {
+    const matches = await Promise.all(forum.threads.cache.map(async thread => {
+      const id = await recipientId(thread).catch(err => { logger.warn(err); });
+      if (id === author.id) return thread;
+    }));
     let thread = matches.find(Boolean);
 
-    // If no thread exists for this user, create one with an embed of their user info as the first message
     if (!thread) {
+      const created = Math.round(author.createdTimestamp / 1000);
       const userContainer = new ContainerBuilder()
         .addSectionComponents(section => section
-          .addTextDisplayComponents(textDisplay => textDisplay
-            .setContent(`# ${recipient}`),
-          )
-          .setThumbnailAccessory(thumbnail => thumbnail
-            .setURL(recipient.avatarURL() ?? 'https://cdn.discordapp.com/embed/avatars/0.png'),
-          ),
+          .addTextDisplayComponents(text => text.setContent(`# ${author}`))
+          .setThumbnailAccessory(thumbnail => thumbnail.setURL(author.displayAvatarURL())),
         )
         .addTextDisplayComponents(
-          textDisplay => textDisplay
-            .setContent(`Created Account At <t:${Math.round(recipient.createdTimestamp / 1000)}>\n<t:${Math.round(recipient.createdTimestamp / 1000)}:R>`),
-          textDisplay => textDisplay
-            .setContent(`${recipient.id}`),
+          text => text.setContent(`Created Account At <t:${created}>\n<t:${created}:R>`),
+          text => text.setContent(author.id),
         );
-
-      // Create the thread with the userContainer as the first message, and the recipient's ID as the content of the message so we can identify which thread belongs to which user later
       thread = await forum.threads.create({
-        name: recipient.displayName,
+        name: author.displayName,
         autoArchiveDuration: 1440,
         message: {
           components: [userContainer],
           flags: MessageFlags.IsComponentsV2,
         },
       });
+      recipients.set(thread, author.id);
 
-      // if there is any backlog of messages in the dm, send them to the thread
-      const dmMessages = await getMessages(message.channel, 'infinite');
-      for (const chunk of dmMessages.reverse()) {
-        for (const msg of [...chunk.values()].reverse()) {
-          const content = msg.content || '\u200b';
-          const embeds = msg.embeds;
-          const components = msg.components;
-          const attachments = [];
-          for (const attachment of msg.attachments.values()) {
-            const response = await fetch(attachment.url, { method: 'GET' });
-            const arrayBuffer = await response.arrayBuffer();
-            const img = new AttachmentBuilder(Buffer.from(arrayBuffer))
-              .setName(attachment.name);
-            attachments.push(img);
-          }
-
-          try {
-            await sendAs(thread, {
-              content,
-              embeds,
-              components,
-              files: attachments,
-              username: msg.author.username,
-              avatarURL: msg.author.avatarURL() ?? undefined,
-            });
-          }
-          catch (err) {
-            logger.warn(`Failed to send message ${msg.id} in backlog for user ${recipient.id} in thread ${thread!.id}: ${err}`);
-          }
+      // History can include this event and later DMs waiting in the queue.
+      // Bot replies and private notifications never belong in the backfill.
+      const history = await getMessages(channel, 'infinite').catch(err => {
+        logger.warn(err);
+        return [];
+      });
+      for (const chunk of history.reverse()) {
+        for (const previous of [...chunk.values()].reverse()) {
+          if (previous.author.id !== author.id || previous.system || BigInt(previous.id) >= BigInt(message.id)) continue;
+          await forwardToThread(thread, previous).catch(err => logger.warn(err));
         }
       }
     }
 
-    try {
-      await sendAs(thread, {
-        content: message.content,
-        files,
-        embeds: message.embeds,
-        components: message.components,
-        username: message.author.username,
-        avatarURL: message.author.avatarURL() ?? undefined,
-      });
-    }
-    catch (err) {
-      logger.error(`Failed to send message ${message.id} from DM to thread for user ${recipient.id}: ${err}`);
-    }
-  }
-  // If channel is a thread in the forum, send the message to the user in the DMs
-  else if (message.channel.isThread() && message.channel.parent?.id == forumId) {
-    const startMessage = await message.channel.fetchStarterMessage();
-    if (!startMessage) return;
-
-    // Get the user ID from the container
-    const containerFromMessage = startMessage.components[0]?.type === ComponentType.Container
-      ? startMessage.components[0] : null;
-    const textDisplayFromContainer = containerFromMessage?.components[2]?.type === ComponentType.TextDisplay
-      ? containerFromMessage.components[2] : null;
-
-    // If we can't find the user ID in the container, return
-    const userId = textDisplayFromContainer?.content;
-    if (!userId) return;
-
-    // Send the message to the user in the DMs
-    const user = client.users.cache.get(userId);
-    if (!user || user.bot || message.author.bot) return;
-
-    // Extract content, embeds, and components from the message and send them to the user in the DMs, along with any attachments
-    const { content, embeds, components } = message;
-    user.send({ content, files, embeds, components });
-  }
+    await forwardToThread(thread, message);
+  });
 };
