@@ -57,3 +57,12 @@ test('the built home page offers a retry only for the known login error', {
     else Reflect.deleteProperty(globalThis, 'caches');
   }
 });
+
+test('provider failures stop authorization and show the safe retry', async () => {
+  const request = {
+    url: new URL('https://sova.fyi/login?error=server_error&state=current'),
+    cookie: { get: () => ({ value: 'current' }), delete() {} },
+    redirect: (status: number, path: string) => new Error(`${status} ${path}`),
+  } as unknown as RequestEvent;
+  await assert.rejects(async () => onGet(request), /^Error: 302 \/\?error=login$/);
+});
