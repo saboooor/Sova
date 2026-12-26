@@ -1,6 +1,5 @@
 import { type AnyThreadChannel, AttachmentBuilder, ChannelType, type Client, ComponentType, ContainerBuilder, type Message, MessageFlags } from 'discord.js';
 import runSerially from '~/util/guild/runSerially';
-import getMessages from '~/util/messages/getMessages';
 import { sendAs } from '~/util/misc/sendAs';
 
 const guildId = '811354612547190794';
@@ -29,14 +28,6 @@ function relayPayload(message: Message) {
     components: message.components,
     allowedMentions: { parse: [] },
   };
-}
-
-function forwardToThread(thread: AnyThreadChannel, message: Message) {
-  return sendAs(thread, {
-    ...relayPayload(message),
-    username: message.author.username,
-    avatarURL: message.author.avatarURL() ?? undefined,
-  });
 }
 
 export default async (client: Client<true>, message: Message) => {
@@ -81,21 +72,13 @@ export default async (client: Client<true>, message: Message) => {
         },
       });
       recipients.set(thread, author.id);
-
-      // History can include this event and later DMs waiting in the queue.
-      // Bot replies and private notifications never belong in the backfill.
-      const history = await getMessages(channel, 'infinite').catch(err => {
-        logger.warn(err);
-        return [];
-      });
-      for (const chunk of history.reverse()) {
-        for (const previous of [...chunk.values()].reverse()) {
-          if (previous.author.id !== author.id || previous.system || BigInt(previous.id) >= BigInt(message.id)) continue;
-          await forwardToThread(thread, previous).catch(err => logger.warn(err));
-        }
-      }
     }
 
-    await forwardToThread(thread, message);
+    // A cache miss can mean an archived conversation. Only forward the live DM.
+    await sendAs(thread, {
+      ...relayPayload(message),
+      username: author.username,
+      avatarURL: author.avatarURL() ?? undefined,
+    });
   });
 };

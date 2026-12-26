@@ -23,7 +23,7 @@ function message(id: number, channel: unknown, author: unknown = recipient) {
   return { id: String(id), author, content: `message ${id}`, channel, attachments: new Collection(), components: [], embeds: [] } as unknown as Message;
 }
 
-test('simultaneous DMs create one thread, backfill only earlier user messages, and relay each live message once', async () => {
+test('simultaneous DMs share a thread and replacement threads never replay private history', async () => {
   const sent: string[] = [];
   const webhook = { owner: bot, send: async ({ content }: { content: string }) => sent.push(content) };
   const threads = new Collection();
@@ -43,17 +43,25 @@ test('simultaneous DMs create one thread, backfill only earlier user messages, a
   };
   const guild = { channels: { cache: new Map([[forumId, forum]]) } };
   const client = { guilds: { cache: new Map([['811354612547190794', guild]]) } } as unknown as Client<true>;
-  const history = new Collection<string, Message>();
-  const channel = { type: ChannelType.DM, isThread: () => false, messages: { fetch: async () => history } };
-  const first = message(4, channel);
-  const second = message(5, channel);
-  for (const item of [second, first, message(3, channel), message(2, channel, bot), message(1, channel)]) {
-    history.set(item.id, item);
-  }
+  let historyReads = 0;
+  const channel = {
+    type: ChannelType.DM, isThread: () => false,
+    messages: {
+      async fetch() {
+        historyReads++;
+        return new Collection([['1', message(1, undefined)]]);
+      },
+    },
+  };
 
-  await Promise.all([relay(client, first), relay(client, second)]);
+  await Promise.all([relay(client, message(2, channel)), relay(client, message(3, channel))]);
   assert.equal(threads.size, 1);
-  assert.deepEqual(sent, ['message 1', 'message 3', 'message 4', 'message 5']);
+
+  threads.clear();
+  threads.set('unavailable', { fetchStarterMessage: async () => { throw new Error('Unavailable'); } });
+  await relay(client, message(4, channel));
+  assert.deepEqual(sent, ['message 2', 'message 3', 'message 4']);
+  assert.equal(historyReads, 0);
 });
 
 test('bot messages, unrelated guilds and a missing support guild are harmless', async () => {
