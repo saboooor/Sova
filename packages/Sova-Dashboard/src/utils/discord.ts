@@ -1,25 +1,17 @@
-import { RequestEventBase } from '@qwik.dev/router';
-import { APIGuild, APIRole, RESTGetAPIGuildChannelsResult, PermissionFlagsBits, RESTError, RESTRateLimit } from 'discord-api-types/v10';
+import type { RequestEventBase, RequestEventCommon } from '@qwik.dev/router';
+import { type APIGuild, type APIRole, type RESTGetAPIGuildChannelsResult, PermissionFlagsBits } from 'discord-api-types/v10';
+import { DiscordBotError, discordRequest } from './discordBot';
 
-export async function fetchData<T>(url: string, props: RequestEventBase, accessToken?: string): Promise<T> {
-  const res = await fetch(url, {
-    headers: {
-      authorization: `${accessToken ? `Bearer ${accessToken}` : `Bot ${props.env.get('BOT_TOKEN')}`}`,
-    },
-  }).catch((err: any) => {
-    console.log(err);
-  });
-  if (!res) throw new Error(`Fetch failed for ${url}`);
+export function fetchData<T>(url: string, props: RequestEventBase, accessToken?: string): Promise<T> {
+  return discordRequest<T>(props, url, { accessToken });
+}
 
-  const data: RESTError | RESTRateLimit | any = await res.json();
-  if ('retry_after' in data) {
-    console.log(`${data.message}, retrying after ${data.retry_after * 1000}ms`);
-    await new Promise((r) => setTimeout(r, data.retry_after * 1000));
-    return await fetchData<T>(url, props, accessToken);
-  }
-  if ('code' in data) throw new Error(`${url} error ${data.code}`);
-
-  return data;
+export function handleDiscordLoadError(request: RequestEventCommon, error: unknown): never {
+  if (!(error instanceof DiscordBotError)) throw error;
+  if (error.status === 401 && error.userAuth) throw request.redirect(302, '/login');
+  if (error.status === 429) throw request.error(429, 'Discord is rate limiting requests. Try again shortly.');
+  if (error.status === 403 || error.status === 404) throw request.error(error.status, 'Sova cannot access this server.');
+  throw request.error(503, 'Could not load server data from Discord. Try again shortly.');
 }
 
 interface guildData {
@@ -54,9 +46,7 @@ async function fetchGuildMetadata(guildId: string, requestEvent: RequestEventBas
 
 export async function getBotAndUserGuilds(accessToken: string, requestEvent: RequestEventBase, isDeveloper?: boolean) {
   let GuildList = await fetchData<APIGuild[]>('https://discord.com/api/v10/users/@me/guilds', requestEvent, accessToken);
-  if (GuildList instanceof Error) return GuildList;
   const BotGuildList = await fetchData<APIGuild[]>('https://discord.com/api/v10/users/@me/guilds', requestEvent);
-  if (BotGuildList instanceof Error) return BotGuildList;
 
   // Only list guilds whose settings the user can administer.
   GuildList = GuildList.filter(guild =>
