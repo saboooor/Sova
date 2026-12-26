@@ -1,6 +1,8 @@
 import { Collection, Message } from 'discord.js';
 import parseMentions from './parseMentions';
 
+import panelContent from './panelContent';
+
 export default async function getTranscript(messages: Collection<string, Message<true>>) {
   const channel = messages.first()!.channel;
   const logs: Transcript = {
@@ -31,6 +33,7 @@ export default async function getTranscript(messages: Collection<string, Message
       attachments: msg.attachments.size > 0 ? msg.attachments.map(a => ({ name: a.name, url: a.url })) : undefined,
       embeds: msg.embeds && msg.embeds.length ? [] : undefined,
     };
+    if (!json.content && msg.components?.length) json.content = await panelContent(msg);
     if (msg.embeds && msg.embeds.length) {
       for (const MsgEmbed of msg.embeds) {
         const embedjson: EmbedJSON = {};
