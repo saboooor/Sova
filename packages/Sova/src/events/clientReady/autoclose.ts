@@ -18,7 +18,7 @@ export default function autoCloseTickets(client: Client<true>) {
         if (!config?.autoClose) continue;
         const recent = (await channel.messages.fetch({ limit: 1 })).first();
         if ((recent?.createdTimestamp ?? channel.createdTimestamp ?? Date.now()) > Date.now() - 86_400_000) continue;
-        await manageTicket(bot, channel, 'close');
+        await manageTicket(bot, channel, 'close', undefined, 'No activity for at least 24 hours.');
       }
       catch (err) { logger.warn(err); }
     }
