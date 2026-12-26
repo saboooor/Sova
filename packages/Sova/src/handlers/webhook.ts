@@ -1,23 +1,38 @@
-import { Client } from 'discord.js';
-
-import express, { type Request, type Response } from 'express';
+import type { Client } from 'discord.js';
+import express from 'express';
 import bodyParser from 'body-parser';
-const app = express();
 import addVote from '~/util/misc/addVote';
 
-export default (client: Client) => {
-  if (!process.env.WEBHOOK_PORT) return logger.info('Skipped webhook server loading!');
-  app.use(bodyParser.json());
-  // on post to server check if authorization matches
-  app.post('/', async function(req: Request, res: Response) {
-    if (req.headers.authorization === process.env.VOTE_AUTH) {
-      res.json({ message: 'pog' });
-      logger.info(`Received vote from ${req.body.user}!`);
-      await addVote(req.body, client);
+export function createVoteApp(client: Client, authorization: string | undefined) {
+  const app = express();
+  app.post('/', bodyParser.json(), async (req, res) => {
+    if (!authorization?.trim() || req.headers.authorization !== authorization) {
+      res.sendStatus(401);
+      return;
     }
-    else {
-      res.statusCode = 401;
+
+    const userId = req.body?.id ?? req.body?.user;
+    if (typeof userId !== 'string' || !/^\d{17,20}$/.test(userId)) {
+      res.sendStatus(400);
+      return;
+    }
+
+    try {
+      await addVote(userId, client);
+      res.json({ message: 'pog' });
+    }
+    catch (err) {
+      logger.warn(err);
+      res.sendStatus(503);
     }
   });
-  app.listen(process.env.WEBHOOK_PORT, () => logger.info(`Webhook server loaded on port ${process.env.WEBHOOK_PORT}`));
+  return app;
+}
+
+export default (client: Client) => {
+  const { WEBHOOK_PORT, VOTE_AUTH } = process.env;
+  if (!WEBHOOK_PORT) return logger.info('Skipped webhook server loading!');
+  if (!VOTE_AUTH?.trim()) return logger.warn('Vote webhook disabled because VOTE_AUTH is missing.');
+  const app = createVoteApp(client, VOTE_AUTH);
+  app.listen(WEBHOOK_PORT, () => logger.info(`Webhook server loaded on port ${WEBHOOK_PORT}`));
 };
