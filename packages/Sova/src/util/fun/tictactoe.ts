@@ -57,7 +57,10 @@ export default async function createTicTacToe(xUser: User, oUser: User, interact
       .setAccentColor(finished && !winner ? 0x2f3136 : (winner ?? next) === 'X' ? 0xff0000 : 0x00ff00)
       .addSectionComponents(section => {
         section.addTextDisplayComponents(text => text.setContent(`## ${title}`));
-        if (!finished) return section.setThumbnailAccessory(thumb => thumb.setURL(players[next].displayAvatarURL()));
+        // The persistent rematch handler only runs in cached guilds.
+        if (!finished || !interaction.inCachedGuild()) {
+          return section.setThumbnailAccessory(thumb => thumb.setURL(players[winner ?? next].displayAvatarURL()));
+        }
         return section.setButtonAccessory(button => button
           .setCustomId(`tictactoe_again|${xUser.id}|${oUser.id}`)
           .setEmoji({ id: RefreshCw.id }).setLabel('Play Again').setStyle(ButtonStyle.Secondary));
@@ -70,9 +73,11 @@ export default async function createTicTacToe(xUser: User, oUser: User, interact
   }
 
   const message = await interaction.editReply(render(board, turn));
+  // Without an editable channel message, finish before the interaction token expires.
+  const useToken = !message.channel || message.flags.has(MessageFlags.Ephemeral);
   const collector = message.createMessageComponentCollector<ComponentType.Button>({
     filter: input => input.customId.startsWith(prefix),
-    time: 3_600_000,
+    time: useToken ? 14 * 60_000 : 3_600_000,
   });
   const key = `tictactoe:${message.id}`;
   collector.on('collect', input => {
@@ -99,7 +104,7 @@ export default async function createTicTacToe(xUser: User, oUser: User, interact
       return cells;
     }).then(async moved => {
       // A slow notification must not block acknowledgement of the next move.
-      if (board !== moved || collector.ended || oUser.bot || !input.channel?.isSendable()) return;
+      if (useToken || board !== moved || collector.ended || oUser.bot || !input.channel?.isSendable()) return;
       const ping = await input.channel.send({ content: `${players[turn]}`, allowedMentions: { users: [players[turn].id] } });
       await ping.delete();
     }).catch(err => logger.warn(err));
@@ -108,7 +113,10 @@ export default async function createTicTacToe(xUser: User, oUser: User, interact
   collector.on('end', (_, reason) => {
     if (reason !== 'time') return;
     void runSerially(key, async () => {
-      if (!winningLine(board) && board.includes(null)) await message.edit(render(board, turn, true));
+      if (winningLine(board) || !board.includes(null)) return;
+      const expired = render(board, turn, true);
+      if (useToken) await interaction.editReply(expired);
+      else await message.edit(expired);
     }).catch(err => logger.warn(err));
   });
 }

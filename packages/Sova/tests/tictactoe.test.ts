@@ -9,7 +9,7 @@ import runSerially from '../src/util/guild/runSerially';
 const random = Math.random;
 afterEach(() => { Math.random = random; });
 
-async function game(bot = false, roll = 0.99) {
+async function game(bot = false, roll = 0.99, context: 'guild' | 'uncached' | 'ephemeral' | 'dm' = 'guild') {
   Math.random = () => roll;
   const player = (id: string, bot = false) => ({
     id, bot, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://cdn.discordapp.com/embed/avatars/0.png',
@@ -26,9 +26,23 @@ async function game(bot = false, roll = 0.99) {
     ended: false,
     stop(reason: string) { this.ended = true; events.emit('end', [], reason); },
   });
-  const message = { id: 'board', createMessageComponentCollector: () => collector, edit: update };
+  let timeout = 0;
+  let channelEdits = 0;
+  const message = {
+    id: 'board',
+    channel: context === 'uncached' ? null : {},
+    flags: { has: () => context === 'ephemeral' },
+    createMessageComponentCollector: ({ time }: { time: number }) => {
+      timeout = time;
+      return collector;
+    },
+    async edit(payload: unknown) {
+      channelEdits++;
+      await update(payload);
+    },
+  };
   const interaction = {
-    id: 'game',
+    id: 'game', inCachedGuild: () => context === 'guild' || context === 'ephemeral',
     async editReply(payload: unknown) {
       await update(payload);
       return message;
@@ -46,8 +60,30 @@ async function game(bot = false, roll = 0.99) {
     });
     await runSerially('tictactoe:board', async () => {});
   };
-  return { move, updates, rejections, cells, collector };
+  return { move, updates, rejections, cells, collector, timeout, channelEdits: () => channelEdits };
 }
+
+test('uncached and ephemeral boards expire through the original interaction', async () => {
+  for (const context of ['uncached', 'ephemeral'] as const) {
+    const { collector, updates, cells, timeout, channelEdits } = await game(false, 0.99, context);
+    collector.stop('time');
+    await runSerially('tictactoe:board', async () => {});
+    assert.equal(channelEdits(), 0);
+    assert.ok(timeout > 0 && timeout < 15 * 60_000);
+    assert.match(updates.at(-1)!, /Time ran out/);
+    assert.ok(cells().every(cell => cell.disabled));
+  }
+});
+
+test('a DM board expires without a guild-only rematch button', async () => {
+  const { collector, updates, timeout, channelEdits } = await game(false, 0.99, 'dm');
+  collector.stop('time');
+  await runSerially('tictactoe:board', async () => {});
+  assert.equal(channelEdits(), 1);
+  assert.equal(timeout, 3_600_000);
+  assert.match(updates.at(-1)!, /Time ran out/);
+  assert.doesNotMatch(updates.at(-1)!, /tictactoe_again/);
+});
 
 test('the bot picks only empty squares and never plays after a human win', async () => {
   const { move, cells, collector, updates } = await game(true);
