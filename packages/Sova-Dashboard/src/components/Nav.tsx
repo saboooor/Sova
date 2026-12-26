@@ -8,47 +8,58 @@ import Sparkles from 'lucide-icons-qwik/icons/Sparkles';
 import LogOut from 'lucide-icons-qwik/icons/LogOut';
 import Sova from './images/Sova';
 
+const navButton = 'lum-btn lum-bg-transparent hover:lum-bg-nav-bg rounded-lum-2';
+
+const Invite = () => <a href="/invite" class={navButton}><Sparkles size={20} /> Invite</a>;
+const Login = () => <a href="/login" class={navButton}>Login</a>;
+
 export default component$(({ session }: {
   session: LoaderSignal<{
     pfp: string | null;
-} | null>;
+  } | null>;
 }) => {
   return (
     <Nav floating fixed colorClass="lum-grad-bg-nav-bg !text-lum-text">
-      <Link q:slot="start" href="/" class="lum-btn lum-bg-transparent hover:lum-bg-nav-bg rounded-lum-2">
+      <Link q:slot="start" href="/" class={navButton}>
         <Sova size={20} />
         Sova
       </Link>
 
       {session.value &&
-        <Link q:slot="center" href="/dashboard" class="lum-btn lum-bg-transparent hover:lum-bg-nav-bg hidden sm:flex rounded-lum-2">
+        <Link q:slot="center" href="/dashboard" class={[navButton, 'hidden sm:flex']}>
           <AppWindow size={20} /> Dashboard
         </Link>
       }
 
-      {!session.value &&
-        <Link q:slot="end" href="/login" class="lum-btn lum-bg-transparent hover:lum-bg-nav-bg hidden sm:flex rounded-lum-2">
-          Login
-        </Link>
-      }
-      {session.value &&
-        <SelectMenu id="profile" q:slot='end' class="lum-bg-transparent hover:lum-bg-nav-bg rounded-lum-2" panelClass="lum-bg rounded-lum-1">
-          <img q:slot="dropdown" src={session.value?.pfp ?? 'https://cdn.discordapp.com/embed/avatars/0.png'} class="rounded-full min-h-6 max-h-6 min-w-6 max-w-6" width={24} height={24} />
-          <Link href="/logout" q:slot="extra-buttons" class="lum-btn lum-bg-transparent hover:lum-bg-nav-bg hidden sm:flex rounded-lum-2">
-            <LogOut size={20} />
-            Logout
-          </Link>
-        </SelectMenu>
-      }
-      <Link q:slot="end" href="/invite" class="lum-btn lum-bg-transparent hover:lum-bg-nav-bg hidden sm:flex rounded-lum-2">
-        <Sparkles size={20} /> Invite
-      </Link>
-      <div q:slot="end" class="hidden gap-2 sm:flex">
+      <div q:slot="end" class="hidden items-center gap-2 sm:flex">
+        {session.value ? (
+          <SelectMenu id="profile" class="lum-bg-transparent hover:lum-bg-nav-bg rounded-lum-2" panelClass="lum-bg rounded-lum-1">
+            <img q:slot="dropdown" src={session.value.pfp ?? 'https://cdn.discordapp.com/embed/avatars/0.png'}
+              alt="Account menu" class="rounded-full min-h-6 max-h-6 min-w-6 max-w-6" width={24} height={24} />
+            <a href="/logout" q:slot="extra-buttons" class={navButton}>
+              <LogOut size={20} /> Logout
+            </a>
+          </SelectMenu>
+        ) : <Login />}
+        <Invite />
         <SocialButtons />
       </div>
 
-      <div q:slot="mobile" class="flex justify-evenly">
-        <SocialButtons />
+      <div q:slot="mobile" class="flex flex-col gap-2">
+        {session.value ? (
+          <Link href="/dashboard" class={navButton}>
+            <AppWindow size={20} /> Dashboard
+          </Link>
+        ) : <Login />}
+        <Invite />
+        {session.value && (
+          <a href="/logout" class={navButton}>
+            <LogOut size={20} /> Logout
+          </a>
+        )}
+        <div class="flex justify-evenly">
+          <SocialButtons />
+        </div>
       </div>
     </Nav>
   );
