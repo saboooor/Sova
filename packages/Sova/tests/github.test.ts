@@ -65,6 +65,13 @@ test('missing repos, rate limits and malformed responses have clear outcomes', a
   assert.deepEqual(await complete('test'), []);
 });
 
+test('malformed search entries cannot hide later results or become non-string choices', async () => {
+  globalThis.fetch = async () => Response.json({ items: [
+    { full_name: ['owner/invalid'] }, null, {}, { full_name: 'owner/valid' },
+  ] });
+  assert.deepEqual(await complete('owner'), [{ name: 'owner/valid', value: 'owner/valid' }]);
+});
+
 test('autocomplete encodes user input and respects Discord choice limits', async () => {
   let requested: URL | undefined;
   globalThis.fetch = (async (url: string) => {

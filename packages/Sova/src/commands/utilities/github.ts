@@ -30,7 +30,8 @@ async function lookup(repo: string): Promise<Repository | string> {
     if (!response.ok) return unavailable;
 
     const data = await response.json() as Repository;
-    if (!repositoryName.test(data?.full_name) || !data.owner?.avatar_url?.startsWith('https://')
+    if (typeof data?.full_name !== 'string' || !repositoryName.test(data.full_name)
+      || !data.owner?.avatar_url?.startsWith('https://') || !URL.canParse(data.owner.avatar_url)
       || !Number.isFinite(Date.parse(data.created_at)) || (data.pushed_at && !Number.isFinite(Date.parse(data.pushed_at)))
       || ![data.stargazers_count, data.forks_count, data.open_issues_count, data.subscribers_count].every(Number.isInteger)
       || (data.topics && !Array.isArray(data.topics))) return unavailable;
@@ -58,9 +59,10 @@ export const github: Command = {
         headers, signal: AbortSignal.timeout(1800),
       });
       if (response.ok) {
-        const data = await response.json() as { items?: { full_name: string }[] };
-        for (const { full_name } of data.items ?? []) {
-          if (!repositoryName.test(full_name) || full_name.length > 100) continue;
+        const data = await response.json() as { items?: ({ full_name?: unknown } | null)[] };
+        for (const item of data.items ?? []) {
+          const full_name = item?.full_name;
+          if (typeof full_name !== 'string' || full_name.length > 100 || !repositoryName.test(full_name)) continue;
           results.push({ name: full_name, value: full_name });
           if (results.length === 25) break;
         }
