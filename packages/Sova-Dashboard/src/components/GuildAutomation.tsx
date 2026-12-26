@@ -6,6 +6,7 @@ import Terminal from 'lucide-icons-qwik/icons/Terminal';
 import type { useSaveSettings } from '~/routes/dashboard/[guildId]';
 import type { loadGuildSetup } from '~/utils/guildSetup';
 import type { loadGuildSettings } from '~/utils/guildSettings';
+import CommandActions from './CommandActions';
 import GuildSettingsForm, { SettingsSelect, SettingsToggle } from './GuildSettingsForm';
 
 type Setup = Awaited<ReturnType<typeof loadGuildSetup>>;
@@ -69,21 +70,7 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
               <input name="description" class="lum-input rounded-lum-2" required maxLength={100} value={command?.description ?? ''} />
             </label>
           </div>
-          <label class="flex flex-col gap-1">
-            <span>Actions (JSON)</span>
-            <textarea name="actions" class="lum-input rounded-lum-2 font-mono text-sm min-h-32" required maxLength={6000} spellcheck={false}
-              placeholder='[{"type":1,"content":"Hello!","ephemeral":true}]'
-              value={command ? JSON.stringify(command.actions, null, 2) : ''} />
-          </label>
-          <details class="text-sm text-lum-text-secondary">
-            <summary class="cursor-pointer font-medium">Supported actions</summary>
-            <ul class="list-disc pl-5 space-y-1 mt-2">
-              <li><code>1</code> sends a message using <code>content</code> or <code>embeds</code>, with optional <code>channelId</code> or <code>ephemeral</code>.</li>
-              <li><code>2</code> waits for <code>ms</code> milliseconds.</li>
-              <li><code>3</code> edits a <code>channelId</code> and can set its <code>name</code>, <code>topic</code>, or <code>parentId</code>.</li>
-              <li><code>4</code> manages a <code>roleId</code> with <code>add</code>, <code>remove</code>, <code>toggle</code>, <code>name</code>, <code>color</code>, or <code>hoist</code>.</li>
-            </ul>
-          </details>
+          <CommandActions key={command?.name ?? ''} initial={command ? JSON.stringify(command.actions, null, 2) : ''} />
           {command && <button type="button" class="lum-btn lum-bg-transparent rounded-lum-2 self-start" onClick$={() => { editingCommand.value = undefined; }}>New command</button>}
         </GuildSettingsForm>
       </section>
