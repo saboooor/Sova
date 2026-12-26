@@ -53,3 +53,11 @@ test('prefixed requests still require channel permissions and a cached bot membe
   await send('<@bot> unknown', null);
   assert.equal(checks(), 1);
 });
+
+test('private commands are ignored when the sender has no cached membership', async () => {
+  const client = { user: { toString: () => '<@bot>' }, guilds: { cache: new Map([['811354612547190794', { members: { cache: new Map() } }]]) } };
+  const me = { id: 'bot', permissionsIn: () => ({ has: () => true }) };
+  await handle(client as unknown as Client<true>, {
+    content: '<@bot> reloadcmds', guild: { members: { me } }, channel: {}, author: { bot: false }, member: null,
+  } as unknown as Message<true>);
+});

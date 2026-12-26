@@ -21,8 +21,9 @@ export default async (client: Client<true>, message: Message<true>) => {
   }
 
   // Check if user has dev in Luminescent Discord Server
+  if (!message.member) return;
   const luminescent = client.guilds.cache.get('811354612547190794');
-  const luminescentMember = luminescent?.members.cache.get(message.member!.id);
+  const luminescentMember = luminescent?.members.cache.get(message.member.id);
   if (luminescentMember ? !luminescentMember.roles.cache.has('839158574138523689') : true) return;
 
   // Log
