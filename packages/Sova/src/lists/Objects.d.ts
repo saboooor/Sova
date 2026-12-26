@@ -1,4 +1,4 @@
-import { SlashCommandOptionsOnlyBuilder, PermissionsBitField, Message, Client, ButtonInteraction, ModalSubmitInteraction, ContextMenuCommandInteraction, GuildMember, StringSelectMenuInteraction, AutocompleteInteraction, ChatInputCommandInteraction, CacheType, ContextMenuCommandBuilder, SlashCommandBuilder, type SlashCommandSubcommandsOnlyBuilder } from 'discord.js';
+import { SlashCommandOptionsOnlyBuilder, PermissionsBitField, Message, Client, ButtonInteraction, ModalSubmitInteraction, ContextMenuCommandInteraction, MessageContextMenuCommandInteraction, GuildMember, StringSelectMenuInteraction, AutocompleteInteraction, ChatInputCommandInteraction, CacheType, ContextMenuCommandBuilder, SlashCommandBuilder, type SlashCommandSubcommandsOnlyBuilder } from 'discord.js';
 
 export class PrivateCommand {
   name?: string;
@@ -34,8 +34,10 @@ export class ContextMenuCommand<T extends 'User' | 'Message'> {
   flags?: InteractionDeferReplyOptions.flags;
   defer?: boolean;
   type: T;
-  execute: (interaction: ContextMenuCommandInteraction<'cached'>, client: Client<true>,
-    item: T extends 'User' ? GuildMember : Message<true>
+  execute: (
+    interaction: T extends 'User' ? ContextMenuCommandInteraction<'cached'> : MessageContextMenuCommandInteraction,
+    client: Client<true>,
+    item: T extends 'User' ? GuildMember : MessageContextMenuCommandInteraction['targetMessage'],
   ) => void | Promise<void>;
 }
 
