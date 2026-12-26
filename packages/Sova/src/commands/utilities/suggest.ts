@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, Collection, EmbedBuilder, ThreadAutoArchiveDuration, type GuildTextBasedChannel, type Message, type SlashCommandSubcommandBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, Collection, EmbedBuilder, ThreadAutoArchiveDuration, type GuildMember, type GuildTextBasedChannel, type Message, type SlashCommandSubcommandBuilder } from 'discord.js';
 import guildOnly from '~/commonOptions/guildOnly';
 import type { Command } from '~/lists/Objects';
 import { logChannel, textChannel } from '~/util/guild/channels';
@@ -25,21 +25,41 @@ function isOpenSuggestion(message: Message, botId: string) {
   return message.author.id === botId && message.embeds[0]?.title === openTitle;
 }
 
+function canReadSuggestions(member: GuildMember, channel: GuildTextBasedChannel) {
+  const required = ['ViewChannel', 'ReadMessageHistory'] as const;
+  return member.permissionsIn(channel).has(required) && member.guild.members.me?.permissionsIn(channel).has(required);
+}
+
+function voteResults(message: Message) {
+  const counts = votes.map(emoji => {
+    const reaction = message.reactions.cache.get(emoji);
+    return reaction ? Math.max(0, reaction.count - Number(reaction.me)) : 0;
+  });
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  if (!total) return 'No votes.';
+  return counts.map((count, i) => `${votes[i]} **${count}** (${Math.round(count / total * 100)}%)`).join('\n');
+}
+
 export const suggest: Command<'cached'> = {
-  description: 'Create, approve, or deny a suggestion',
+  description: 'Create a suggestion, check votes, or make a decision',
   cooldown: 10,
   defer: true,
   flags: ['Ephemeral'],
   cmd: cmd => guildOnly(cmd)
     .addSubcommand(sub => sub.setName('create').setDescription('Create a suggestion')
       .addStringOption(option => option.setName('suggestion').setDescription('What do you suggest?').setRequired(true).setMaxLength(1024)))
+    .addSubcommand(sub => sub.setName('results').setDescription('Privately view the votes on an open suggestion')
+      .addStringOption(option => option.setName('messageid').setDescription('Suggestion message ID. Omit in its discussion thread.').setAutocomplete(true)))
     .addSubcommand(sub => decisionOptions(sub, 'approve'))
     .addSubcommand(sub => decisionOptions(sub, 'deny')),
   async autoComplete(client, interaction) {
-    if (!interaction.memberPermissions?.has('Administrator')) return;
+    if (interaction.options.getSubcommand() !== 'results' && !interaction.memberPermissions?.has('Administrator')) {
+      await interaction.respond([]);
+      return;
+    }
     const config = (await getGuildSettings(interaction.guild.id))?.Suggestions;
     const channel = suggestionChannel(textChannel(interaction.guild, config?.channelId) ?? interaction.channel);
-    if (!channel) {
+    if (!channel || !canReadSuggestions(interaction.member, channel)) {
       await interaction.respond([]);
       return;
     }
@@ -89,17 +109,28 @@ export const suggest: Command<'cached'> = {
       return;
     }
 
-    if (!member.permissions.has('Administrator')) {
-      await interaction.editReply('Only administrators can approve or deny suggestions.');
-      return;
+    const viewing = subcommand === 'results';
+    if (viewing) {
+      if (!canReadSuggestions(member, channel)) {
+        await interaction.editReply('You and Sova need to be able to read the suggestion channel and its history.');
+        return;
+      }
     }
-    if (!guild.members.me?.permissionsIn(channel).has('ManageMessages')) {
-      await interaction.editReply('I need Manage Messages in the suggestion channel.');
-      return;
+    else {
+      if (!member.permissions.has('Administrator')) {
+        await interaction.editReply('Only administrators can approve or deny suggestions.');
+        return;
+      }
+      if (!guild.members.me?.permissionsIn(channel).has('ManageMessages')) {
+        await interaction.editReply('I need Manage Messages in the suggestion channel.');
+        return;
+      }
     }
 
-    const id = options.getString('messageid', true);
-    if (!/^\d{17,20}$/.test(id)) {
+    const threadId = viewing && interaction.channel?.isThread() && interaction.channel.parentId === channel.id
+      ? interaction.channel.id : null;
+    const id = options.getString('messageid')?.trim() ?? threadId;
+    if (!id || !/^\d{17,20}$/.test(id)) {
       await interaction.editReply('Enter a valid suggestion message ID.');
       return;
     }
@@ -107,14 +138,15 @@ export const suggest: Command<'cached'> = {
       const message = await channel.messages.fetch({ message: id, force: true }).catch(() => null);
       if (!message || !isOpenSuggestion(message, client.user.id)) return 'That open suggestion could not be found in this channel.';
 
+      const results = voteResults(message);
+      if (viewing) return `**[Live suggestion results](${message.url})**\n${results}`;
+
       const original = message.embeds[0]!;
       const approved = subcommand === 'approve';
       const decision = approved ? 'Approved' : 'Denied';
-      const counts = message.reactions.cache.filter(reaction => reaction.me && reaction.emoji.name !== bell);
-      const total = counts.reduce((sum, reaction) => sum + Math.max(0, reaction.count - 1), 0);
       const embed = new EmbedBuilder(original.toJSON()).setTitle(`Suggestion (${decision})`)
         .setColor(approved ? 0x2ECC71 : 0xE74C3C).setFooter({ text: `${decision} by ${user.username}` }).setTimestamp()
-        .addFields({ name: 'Results', value: total ? counts.map(reaction => `${reaction.emoji} **${reaction.count - 1}** (${Math.round((reaction.count - 1) / total * 100)}%)`).join('\n') : 'No votes.' });
+        .addFields({ name: 'Results', value: results });
       const response = options.getString('response');
       if (response) embed.addFields({ name: 'Response', value: response });
 
