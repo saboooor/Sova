@@ -48,7 +48,7 @@ I'm not perfect at coding this bot so if you do find any bugs, [contact us here]
 
 ## Server features
 
-- **Moderation** supports `/ban`, `/kick`, and `/unban` with banned-user autocomplete. Pass a duration such as `7d` to `/ban` for automatic expiry.
+- **Moderation** supports `/ban`, `/kick`, and `/unban` with banned-user autocomplete. Pass a duration such as `7d` to `/ban` for automatic expiry. Moderators can use `/tempbans` to check scheduled unbans in order of expiry.
 - **Tickets** can be opened with `/ticket` or a panel published from the dashboard. Use the dashboard’s Tickets section for the staff role, category, transcripts, button or reaction controls, and optional inactivity auto-close.
 - **Suggestions** use `/suggest create`, `approve`, and `deny`. Members can subscribe to the decision with 🔔. Set the destination and discussion threads in the dashboard.
 - **Personal voice channels** use `/voicechat` to create a channel and manage access. Set the category and default visibility in the dashboard.
