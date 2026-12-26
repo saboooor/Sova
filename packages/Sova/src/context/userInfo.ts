@@ -3,12 +3,13 @@ import { ContextMenuCommand } from '~/lists/Objects';
 
 export const context: ContextMenuCommand<'User'> = {
   name: 'User Info',
+  defer: true,
   flags: ['Ephemeral'],
   type: 'User',
   async execute(interaction, _, member) {
     try {
-      getUserInfo(member.user, interaction, member);
+      await getUserInfo(member.user, interaction, member);
     }
-    catch (err) { error(err, interaction); }
+    catch (err) { await error(err, interaction); }
   },
 };

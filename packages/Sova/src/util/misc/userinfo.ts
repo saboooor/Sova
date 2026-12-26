@@ -1,7 +1,14 @@
-import { ButtonInteraction, ContainerBuilder, ContextMenuCommandInteraction, GuildMember, MessageFlags, SectionBuilder, CommandInteraction, User } from 'discord.js';
+import { ButtonInteraction, type ChatInputCommandInteraction, ContainerBuilder, ContextMenuCommandInteraction, GuildMember, MessageFlags, SectionBuilder, CommandInteraction, User } from 'discord.js';
 import convertTime from '~/util/music/convert';
 import progressbar from '~/util/music/progressbar';
 import { UserRound } from '~/dict/emoji';
+
+export function getProfileTarget(interaction: ChatInputCommandInteraction) {
+  const selected = interaction.options.getUser('user');
+  const user = selected ?? interaction.user;
+  const member = selected ? interaction.options.getMember('user') : interaction.member;
+  return { user, member: member instanceof GuildMember && member.id === user.id ? member : null };
+}
 
 export async function getUserInfo(user: User, interaction: ButtonInteraction | CommandInteraction | ContextMenuCommandInteraction, member?: GuildMember | null) {
   user = await user.fetch();
@@ -73,12 +80,12 @@ export async function getUserInfo(user: User, interaction: ButtonInteraction | C
       )
       .setThumbnailAccessory(thumbnail => thumbnail
         .setURL(
-          member?.avatarURL({ size: 4096 }) ?? user.avatarURL({ size: 4096 }) ?? 'https://cdn.discordapp.com/embed/avatars/0.png',
+          member?.avatarURL({ size: 4096 }) ?? user.displayAvatarURL({ size: 4096 }),
         ),
       ),
     );
 
-  if (user.accentColor) UserInfoContainer.setAccentColor(user.accentColor);
+  if (user.accentColor != null) UserInfoContainer.setAccentColor(user.accentColor);
 
   if (activitieslist?.length) {
     UserInfoContainer
@@ -104,5 +111,5 @@ export async function getUserInfo(user: User, interaction: ButtonInteraction | C
         }:R>`),
       );
   }
-  await interaction.reply({ components: [UserInfoContainer], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+  await interaction.editReply({ components: [UserInfoContainer], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
 };
