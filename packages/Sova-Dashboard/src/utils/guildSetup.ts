@@ -8,6 +8,7 @@ import {
 import { and, eq, isNull } from 'drizzle-orm';
 import { RE2JS } from 're2js';
 import { parseCustomActions } from './customActions';
+import { replyJSON } from './replyEditor';
 import { discordBot, DiscordBotError } from './discordBot';
 import { formField, guildChannel, InvalidSettings, type DB, type Guild } from './guildSettings';
 import { checkReactionRolePermissions, parseReaction } from './reactionRoles';
@@ -64,7 +65,10 @@ async function saveCustomCommand(request: RequestEventBase, db: DB, { guild, cha
 
   let actions;
   try {
-    const input = formField(data, 'actions');
+    const reply = data.reply === undefined ? undefined : formField(data, 'reply');
+    if (reply !== undefined && data.actions !== undefined) throw new Error('Choose a reply or an action list.');
+    if (reply !== undefined && (!reply.trim() || reply.length > 2000)) throw new Error('Enter a reply of 1–2,000 characters.');
+    const input = reply === undefined ? formField(data, 'actions') : replyJSON(reply, formField(data, 'publicReply') === 'on');
     if (input.length > 6000) throw new Error('The action JSON must be 6,000 characters or less.');
     actions = parseCustomActions(input);
   }
