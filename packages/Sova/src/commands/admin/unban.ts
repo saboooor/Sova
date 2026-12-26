@@ -2,7 +2,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import guildOnly from '~/commonOptions/guildOnly';
 import type { Command } from '~/lists/Objects';
 import runSerially from '~/util/guild/runSerially';
-import { banKey, clearTemporaryBan, isUnknownBan, moderationLog } from '~/util/moderation/bans';
+import { banKey, moderationLog, removeBan } from '~/util/moderation/bans';
 
 export const unban: Command<'cached'> = {
   description: 'Unban someone from this server',
@@ -29,20 +29,15 @@ export const unban: Command<'cached'> = {
       await interaction.editReply('Choose a banned user or enter their Discord ID.');
       return;
     }
-    const user = await runSerially(banKey(guild.id, id), async () => {
-      const unbanned = await guild.bans.remove(id, `Unbanned by ${member.user.tag}`).catch(err => {
-        if (!isUnknownBan(err)) throw err;
-        return null;
-      });
-      await clearTemporaryBan(guild.id, id);
-      return unbanned;
-    });
-    if (!user) {
+    const label = await runSerially(banKey(guild.id, id), () =>
+      removeBan(guild, id, `Unbanned by ${member.user.tag}`),
+    );
+    if (label === null) {
       await interaction.editReply('That user is already unbanned.');
       return;
     }
-    await user.send(`You were unbanned from **${guild.name}**.`).catch(err => logger.warn(err));
-    await interaction.editReply(`Unbanned **${user.username}**.`);
-    await moderationLog(guild, `${member} unbanned ${user}.`);
+    await guild.client.users.send(id, `You were unbanned from **${guild.name}**.`).catch(err => logger.warn(err));
+    await interaction.editReply(`Unbanned **${label}**.`);
+    await moderationLog(guild, `${member} unbanned <@${id}>.`);
   },
 };
