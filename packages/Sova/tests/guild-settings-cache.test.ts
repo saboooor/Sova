@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createClient, type InStatement } from '@libsql/client';
 import { getTableColumns } from 'drizzle-orm';
-import type { GuildMember } from 'discord.js';
+import type { Client, GuildMember, Message } from 'discord.js';
 
 const local = createClient({ url: 'file::memory:' });
 let settings: typeof import('../src/util/guild/settings');
@@ -71,6 +71,40 @@ test('a dashboard change to ticket access takes effect before the cache expires'
   const member = { id: 'caller', guild: { id, members: {} } } as GuildMember;
   assert.equal(await openTicket(member), 'Tickets are disabled in this server.');
   assert.equal((await settings.getGuildSettings(id))?.Tickets?.enabled, false);
+});
+
+test('disabling the long-message shortener immediately stops replacements and deletions', async () => {
+  const { default: shorten } = await import('../src/events/messageCreate/shortener');
+  const id = 'shortener';
+  await local.execute({ sql: 'INSERT INTO settings (Id, ShortenAfterLines) VALUES (?, 2)', args: [id] });
+  assert.equal((await settings.getGuildSettings(id))?.ShortenAfterLines, 2);
+  await local.execute({ sql: 'UPDATE settings SET ShortenAfterLines = NULL WHERE Id = ?', args: [id] });
+
+  const actions: string[] = [];
+  const message = {
+    guild: { id }, inGuild: () => true, author: {}, content: 'two\nlines',
+    attachments: new Map(), stickers: new Map(), deletable: true,
+    channel: { send: async () => actions.push('send') },
+    delete: async () => actions.push('delete'),
+  } as unknown as Message;
+  await shorten({} as Client, message);
+  assert.deepEqual(actions, []);
+});
+
+test('a new welcome destination takes effect even with warm guild settings', async () => {
+  const { default: memberMessage } = await import('../src/util/guild/memberMessage');
+  const id = 'welcome';
+  const config = (channelId: string) => JSON.stringify({ join: { channelId, message: { components: [{ type: 10, content: 'Hello' }] } } });
+  await local.execute({ sql: 'INSERT INTO settings (Id, LeaveJoinMessage) VALUES (?, ?)', args: [id, config('old')] });
+  await settings.getGuildSettings(id);
+  await local.execute({ sql: 'UPDATE settings SET LeaveJoinMessage = ? WHERE Id = ?', args: [config('new'), id] });
+
+  const sent: string[] = [];
+  const cache = new Map(['old', 'new'].map(name => [name, {
+    isTextBased: () => true, isSendable: () => true, send: async () => sent.push(name),
+  }]));
+  await memberMessage({ id: 'member', user: { username: 'User' }, guild: { id, channels: { cache } } } as unknown as GuildMember, 'join');
+  assert.deepEqual(sent, ['new']);
 });
 
 test('failed queries can be retried immediately', async () => {

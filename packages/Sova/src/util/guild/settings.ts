@@ -6,8 +6,8 @@ const configCache = new Map<string, { expires: number; config: Promise<GuildSett
 
 export function getGuildSettings(guildId: string, { fresh = false } = {}) {
   const cached = configCache.get(guildId);
-  // Dashboard writes happen in a separate process. Refresh before applying
-  // access rules or selecting a destination for private logs.
+  // Dashboard writes happen in a separate process. Refresh before changing
+  // access, deleting content or choosing where to send a message.
   if (!fresh && cached && cached.expires > Date.now()) return cached.config;
 
   // A Drizzle query executes again on every await, including the rejection handler.

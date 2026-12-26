@@ -14,7 +14,7 @@ export default function autoCloseTickets(client: Client<true>) {
       const bot = guild?.members.me;
       if (!guild?.available || !channel?.isTextBased() || !bot) continue;
       try {
-        const config = (await getGuildSettings(guild.id))?.Tickets;
+        const config = (await getGuildSettings(guild.id, { fresh: true }))?.Tickets;
         if (!config?.autoClose) continue;
         const recent = (await channel.messages.fetch({ limit: 1 })).first();
         if ((recent?.createdTimestamp ?? channel.createdTimestamp ?? Date.now()) > Date.now() - 86_400_000) continue;
