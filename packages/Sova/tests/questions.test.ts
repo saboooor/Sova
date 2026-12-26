@@ -15,7 +15,7 @@ const host = player('111111111111111111');
 const guesser = player('222222222222222222');
 const spectator = player('333333333333333333');
 
-async function game(limit = 21) {
+async function game(limit = 21, channel = { isSendable: () => false }) {
   const client = new Client({ intents: [] });
   const publicUpdates: string[] = [];
   const privateReplies: { content: string; flags: number }[] = [];
@@ -23,7 +23,7 @@ async function game(limit = 21) {
   const update = async (payload: unknown) => publicUpdates.push(JSON.stringify(payload));
   const message = {
     id: '444444444444444444', channelId: 'channel', guildId: 'guild',
-    channel: { isSendable: () => false }, edit: update,
+    channel, edit: update,
   };
   const interaction = {
     client, user: host,
@@ -88,6 +88,20 @@ test('other messages, stale forms and simultaneous clicks cannot take another tu
   assert.ok(collector.ended);
   assert.match(publicUpdates.at(-1)!, /ran out of questions/);
   assert.doesNotMatch(publicUpdates.join(''), /stale|private answer|wrong game|not the host|not the guesser/);
+});
+
+test('a slow notification cannot delay the next player opening a question', async () => {
+  const pending = Promise.withResolvers<void>();
+  const channel = { isSendable: () => true, send: async () => ({ delete: () => pending.promise }) };
+  const { prompts, send, collector } = await game(21, channel);
+  const first = send(host, '0|choose', 'secret');
+  const next = send(guesser, '0|ask');
+  await new Promise(resolve => setImmediate(resolve));
+  const opened = prompts.length;
+  pending.resolve();
+  await Promise.all([first, next]);
+  collector.stop();
+  assert.equal(opened, 1);
 });
 
 test('timeout removes the controls without revealing the answer', async () => {

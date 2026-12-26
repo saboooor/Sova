@@ -127,14 +127,17 @@ export default async function playQuestions(interaction: ChatInputCommandInterac
         return;
       }
       collector.resetTimer({ time: 3_600_000 });
-      if (action === 'choose') {
-        await input.followUp({ content: `Your answer is **${game.answer}**.`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      return { next, choosing: action === 'choose' };
+    }).then(async update => {
+      // Notifications must not hold up the next interaction's acknowledgement.
+      if (!update) return;
+      if (update.choosing) {
+        await input.followUp({ content: `Your answer is **${update.next.answer}**.`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       }
+      if (collector.ended || game !== update.next || !message.channel?.isSendable()) return;
       const notify = turn(game).player;
-      if (message.channel.isSendable()) {
-        const ping = await message.channel.send({ content: `${notify}`, allowedMentions: { users: [notify.id] } });
-        await ping.delete();
-      }
+      const ping = await message.channel.send({ content: `${notify}`, allowedMentions: { users: [notify.id] } });
+      await ping.delete();
     }).catch(err => logger.warn(err));
   });
 
