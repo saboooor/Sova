@@ -40,6 +40,7 @@ test('missing or wrong authorization always finishes with 401, even without a co
   assert.equal((await post({ user: id })).status, 401);
   assert.equal((await post({ user: id }, 'wrong', secret)).status, 401);
   assert.equal((await post({ user: id }, undefined, secret)).status, 401);
+  assert.equal((await post('invalid vote', 'wrong', secret)).status, 401);
 });
 
 test('invalid vote bodies do not reach Discord', async () => {

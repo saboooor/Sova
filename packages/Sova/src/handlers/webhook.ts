@@ -5,12 +5,13 @@ import addVote from '~/util/misc/addVote';
 
 export function createVoteApp(client: Client, authorization: string | undefined) {
   const app = express();
-  app.post('/', bodyParser.json(), async (req, res) => {
+  app.post('/', (req, res, next) => {
     if (!authorization?.trim() || req.headers.authorization !== authorization) {
       res.sendStatus(401);
       return;
     }
-
+    next();
+  }, bodyParser.json(), async (req, res) => {
     const userId = req.body?.id ?? req.body?.user;
     if (typeof userId !== 'string' || !/^\d{17,20}$/.test(userId)) {
       res.sendStatus(400);
