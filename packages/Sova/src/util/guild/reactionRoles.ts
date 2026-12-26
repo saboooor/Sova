@@ -15,12 +15,15 @@ export async function handleReactionRole(
   const { guild, channelId, id: messageId } = reaction.message;
   const emoji = reaction.emoji.id ?? reaction.emoji.name;
   if (user.bot || !guild || !emoji) return;
-  const rule = await db.query.reactionRoles.findFirst({ where: reactionRoleKey(messageId, emoji) });
-  if (!rule || rule.guildId !== guild.id || rule.channelId !== channelId || (!added && rule.toggle)) return;
-  const role = guild.roles.cache.get(rule.roleId);
-  if (!role?.editable || role.id === guild.id) return;
 
-  await runSerially(`reactionrole:${guild.id}:${user.id}:${role.id}`, async () => {
+  // Queue before the first lookup so a quick removal cannot overtake an add.
+  // Different messages and emojis can also grant the same member the same role.
+  await runSerially(`reactionrole:${guild.id}:${user.id}`, async () => {
+    const rule = await db.query.reactionRoles.findFirst({ where: reactionRoleKey(messageId, emoji) });
+    if (!rule || rule.guildId !== guild.id || rule.channelId !== channelId || (!added && rule.toggle)) return;
+    const role = guild.roles.cache.get(rule.roleId);
+    if (!role?.editable || role.id === guild.id) return;
+
     const member = await guild.members.fetch({ user: user.id, force: rule.toggle }).catch(() => null);
     if (!member || member.user.bot) return;
     const grant = added && (!rule.toggle || !member.roles.cache.has(role.id));
