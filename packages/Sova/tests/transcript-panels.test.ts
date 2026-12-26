@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { ButtonBuilder, ButtonStyle, Collection, ContainerBuilder, EmbedBuilder, type GuildTextBasedChannel, type Message } from 'discord.js';
 import getTranscript from '../src/util/messages/getTranscript';
+import panelContent from '../src/util/messages/panelContent';
 import { sendTicketPanel } from '../src/util/tickets/panels';
 
 const original = globalThis.fetch;
@@ -51,6 +52,20 @@ test('nested sections retain display order without exposing controls or hidden p
   const record = await transcript([panel.toJSON(), hidden.toJSON()]);
   assert.equal(record.content, 'First\nSecond\nThird\n[Spoiler]');
   assert.doesNotMatch(JSON.stringify(record), /internal|Run|Hidden/);
+});
+
+test('a panel sends its visible text to the transcript formatter in one pass', async () => {
+  const panel = new ContainerBuilder().addTextDisplayComponents(
+    text => text.setContent('First'),
+    text => text.setContent('Second'),
+  );
+  const message = { components: [panel.toJSON()] } as unknown as Message<true>;
+  const calls: string[] = [];
+  await panelContent(message, async text => {
+    calls.push(text);
+    return text;
+  });
+  assert.deepEqual(calls, ['First\nSecond']);
 });
 
 test('standard message text takes precedence and controls alone produce no content', async () => {

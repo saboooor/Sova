@@ -16,7 +16,7 @@ function displayText(component: TopLevelComponent): string[] {
   }
 }
 
-export default function panelContent(message: Message<true>) {
+export default function panelContent(message: Message<true>, format = parseMentions) {
   const text = message.components.flatMap(displayText).join('\n');
-  return text ? parseMentions(text, message.guild) : undefined;
+  return text ? format(text, message.guild) : undefined;
 }

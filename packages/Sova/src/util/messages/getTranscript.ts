@@ -33,7 +33,7 @@ export default async function getTranscript(messages: Collection<string, Message
       attachments: msg.attachments.size > 0 ? msg.attachments.map(a => ({ name: a.name, url: a.url })) : undefined,
       embeds: msg.embeds && msg.embeds.length ? [] : undefined,
     };
-    if (!json.content && msg.components?.length) json.content = await panelContent(msg);
+    if (!json.content && msg.components?.length) json.content = await panelContent(msg, parseMentions);
     if (msg.embeds && msg.embeds.length) {
       for (const MsgEmbed of msg.embeds) {
         const embedjson: EmbedJSON = {};
