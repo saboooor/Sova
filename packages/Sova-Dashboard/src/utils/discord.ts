@@ -63,13 +63,22 @@ export async function getBotAndUserGuilds(accessToken: string, requestEvent: Req
     guild.owner || Boolean(BigInt(guild.permissions ?? '0') & PermissionFlagsBits.Administrator),
   );
 
-  // mark mutual guilds
-  const GuildWithMutual = GuildList.map(guild => {
-    return {
-      ...guild,
-      mutual: isDeveloper ? true : BotGuildList.some(botguild => botguild.id == guild.id),
-    };
-  });
+  // Discord returns at most 200 bot guilds per page. Keep only the IDs
+  // still needed for the current user's dashboard.
+  const unmatched = new Set(GuildList.map(guild => guild.id));
+  const cursors = new Set<string>();
+  let page = BotGuildList;
+  while (!isDeveloper && unmatched.size) {
+    for (const guild of page) unmatched.delete(guild.id);
+    if (page.length < 200 || !unmatched.size) break;
+    const cursor = page[page.length - 1].id;
+    if (cursors.has(cursor)) throw new Error('Discord repeated a server list page.');
+    cursors.add(cursor);
+    const direction = BigInt(page[0].id) < BigInt(cursor) ? 'after' : 'before';
+    page = await fetchData<APIGuild[]>(
+      `https://discord.com/api/v10/users/@me/guilds?limit=200&${direction}=${cursor}`, requestEvent,
+    );
+  }
 
-  return GuildWithMutual;
+  return GuildList.map(guild => ({ ...guild, mutual: isDeveloper || !unmatched.has(guild.id) }));
 };
