@@ -2,6 +2,8 @@ import { InteractionContextType, messageLink, PermissionsBitField } from 'discor
 import { Command } from '~/lists/Objects';
 import { CheckGreen } from '~/dict/emoji';
 
+const maxEmojiLength = 100;
+
 export const react: Command = {
   description: 'Add a reaction to a message',
   defer: true,
@@ -14,6 +16,7 @@ export const react: Command = {
     .addStringOption(stringOption => stringOption
       .setName('emoji')
       .setDescription('The emoji to react with')
+      .setMaxLength(maxEmojiLength)
       .setRequired(true),
     )
     .setDefaultMemberPermissions(
@@ -31,6 +34,10 @@ export const react: Command = {
     const { channel, guildId } = interaction;
     if (!channel || !/^\d{17,20}$/.test(messageId)) {
       await interaction.editReply('Enter the ID of a message in this channel.');
+      return;
+    }
+    if (!emoji || emoji.length > maxEmojiLength) {
+      await interaction.editReply('Enter a single emoji to react with.');
       return;
     }
 

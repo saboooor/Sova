@@ -4,7 +4,7 @@ import type { ChatInputCommandInteraction, Client } from 'discord.js';
 import { react } from '../src/commands/admin/react';
 
 const id = '123456789012345678';
-async function run({ messageId = id, fail = false, missing = false, dm = false } = {}) {
+async function run({ messageId = id, emoji = '⭐', fail = false, missing = false, dm = false } = {}) {
   const edits: string[] = [];
   const reactions: string[][] = [];
   const interaction = {
@@ -18,7 +18,7 @@ async function run({ messageId = id, fail = false, missing = false, dm = false }
       },
     },
     guildId: dm ? null : 'guild',
-    options: { getString: (key: string) => key === 'id' ? messageId : '⭐' },
+    options: { getString: (key: string) => key === 'id' ? messageId : emoji },
     async editReply(value: string | { content: string }) {
       edits.push(typeof value === 'string' ? value : value.content);
     },
@@ -39,6 +39,15 @@ test('invalid IDs and missing channels cannot produce a success', async () => {
     const { reactions, reply } = await run(options);
     assert.deepEqual(reactions, []);
     assert.doesNotMatch(reply, /Added reaction/);
+  }
+});
+
+test('blank and oversized emoji input is rejected before changing the message', async () => {
+  for (const emoji of ['   ', `<:ok:${id}>${'x'.repeat(2000)}`]) {
+    const { reactions, reply } = await run({ emoji });
+    assert.deepEqual(reactions, []);
+    assert.match(reply, /emoji/i);
+    assert.ok(reply.length <= 2000);
   }
 });
 
