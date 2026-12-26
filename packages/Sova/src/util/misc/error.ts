@@ -1,62 +1,61 @@
-import { ButtonStyle, CommandInteraction, ModalSubmitInteraction, ButtonInteraction, Message, StringSelectMenuInteraction, AttachmentBuilder, ContainerBuilder, MessageFlags } from 'discord.js';
-import { existsSync, readFileSync } from 'fs';
-import { logDate } from './runtime';
+import { ButtonStyle, type CommandInteraction, type ModalSubmitInteraction, type ButtonInteraction, Message, type StringSelectMenuInteraction, ContainerBuilder, MessageFlags } from 'discord.js';
 
-export async function errorFunc(err: any, messageOrInteraction: Message | CommandInteraction | ModalSubmitInteraction | ButtonInteraction | StringSelectMenuInteraction, userError?: boolean) {
-  logger.error(err);
+type ErrorTarget = Message | CommandInteraction | ModalSubmitInteraction | ButtonInteraction | StringSelectMenuInteraction;
 
-  const client = messageOrInteraction.client;
+export async function errorFunc(err: unknown, target: ErrorTarget, userError?: boolean) {
+  const validation = userError && typeof err === 'string';
+  if (!validation) {
+    const detail = err instanceof Error ? err.stack ?? err.message : String(err);
+    logger.error(`[${target.id}] ${detail}`);
+  }
 
-  // Create error message container
-  const ErrorContainer = new ContainerBuilder()
+  const container = new ContainerBuilder()
     .setAccentColor(userError ? 0xe7a83c : 0xE74C3C)
-    .addSectionComponents((section) => section
-      .addTextDisplayComponents((textDisplay) =>
-        textDisplay.setContent(userError ? '## Invalid command usage' : '## An error has occured!'),
+    .addSectionComponents(section => section
+      .addTextDisplayComponents(text =>
+        text.setContent(userError ? '## Invalid command usage' : '## Something went wrong'),
       )
-      .setButtonAccessory((btn) => btn
+      .setButtonAccessory(btn => btn
         .setStyle(ButtonStyle.Link)
         .setLabel('Support Server')
         .setURL('https://sova.fyi/discord'),
       ),
     )
-    .addSeparatorComponents((separator) => separator)
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`\`\`\`\n${String(err).slice(0, 1500)}\n\`\`\``),
+    .addSeparatorComponents(separator => separator)
+    .addTextDisplayComponents(text => text.setContent(validation
+      ? err.slice(0, 1500) || 'Check the command options and try again.'
+      : `I couldn't complete that action. If this keeps happening, contact support with reference \`${target.id}\`.`),
     );
+  const payload = { components: [container], allowedMentions: { parse: [], repliedUser: false } };
 
-  // log error in support server if it's not a user error
-  if (!userError) {
-    ErrorContainer
-      .addSeparatorComponents((separator) => separator)
-      .addTextDisplayComponents((textDisplay) =>
-        textDisplay.setContent('This was most likely an error on our end. Please report this at the Sova Support Discord Server.'),
-      );
-    const channel = client.guilds.cache.get('811354612547190794')?.channels.cache.get('830013224753561630');
-    if (channel?.isSendable()) {
-      const file = `./logs/${logDate}.log`;
-      const files = existsSync(file) ? [new AttachmentBuilder(readFileSync(file), { name: `${logDate}.log` })] : [];
-      await channel.send({ files, components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 }).catch(err => logger.warn(err));
-    }
-  }
-
-  // send error message, if that fails, send it in the channel, if that also fails, log it
+  // Acknowledge the user before contacting support. A deferred component update
+  // belongs to the original message and must never replace it with an error.
   try {
-    if (messageOrInteraction instanceof Message) {
-      return await messageOrInteraction.reply({ components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 });
+    if (target instanceof Message) {
+      return await target.reply({ ...payload, flags: MessageFlags.IsComponentsV2 });
     }
-    else {
-      if (messageOrInteraction.deferred || messageOrInteraction.replied) {
-        return await messageOrInteraction.followUp({ components: [ErrorContainer], flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
-      }
-      else {
-        return await messageOrInteraction.reply({ components: [ErrorContainer], flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
+    if (target.deferred && !target.replied && target.ephemeral !== null) {
+      return await target.editReply({ ...payload, flags: MessageFlags.IsComponentsV2 });
+    }
+    const flags = [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] as const;
+    if (target.deferred || target.replied) return await target.followUp({ ...payload, flags });
+    return await target.reply({ ...payload, flags });
+  }
+  catch (replyError) {
+    logger.warn(replyError);
+    if (target instanceof Message && target.channel.isSendable()) {
+      await target.channel.send({ ...payload, flags: MessageFlags.IsComponentsV2 }).catch(err => logger.warn(err));
+    }
+  }
+  finally {
+    if (!userError) {
+      const channel = target.client.guilds.cache.get('811354612547190794')?.channels.cache.get('830013224753561630');
+      if (channel?.isSendable()) {
+        await channel.send({
+          content: `Sova could not complete an action. Check the bot log for reference \`${target.id}\`.`,
+          allowedMentions: { parse: [] },
+        }).catch(err => logger.warn(err));
       }
     }
   }
-  catch (err_1) {
-    logger.warn(err_1);
-    if (messageOrInteraction instanceof Message && messageOrInteraction.channel.isSendable())
-      messageOrInteraction.channel.send({ components: [ErrorContainer], flags: MessageFlags.IsComponentsV2 }).catch(err_2 => logger.warn(err_2));
-  }
-};
+}
