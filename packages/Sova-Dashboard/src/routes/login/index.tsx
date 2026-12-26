@@ -7,8 +7,9 @@ export const onGet: RequestHandler = async (requestEvent) => {
   const { url, redirect, cookie, env } = requestEvent;
   const code = url.searchParams.get('code');
   if (url.searchParams.has('error')) {
-    cookie.delete('oauth_state', { path: '/' });
-    throw redirect(302, '/');
+    const state = url.searchParams.get('state');
+    if (state && state === cookie.get('oauth_state')?.value) cookie.delete('oauth_state', { path: '/' });
+    throw redirect(302, url.searchParams.get('error') === 'access_denied' ? '/' : '/?error=login');
   }
   if (!code) {
     const state = crypto.randomUUID();

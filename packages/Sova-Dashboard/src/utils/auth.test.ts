@@ -78,3 +78,13 @@ test('declining authorization clears pending state and ends the login flow', asy
   assert.equal(cookies.has('oauth_state'), false);
   assert.equal(cookies.has('sessionid'), false);
 });
+
+test('declining an older sign-in cannot cancel the latest attempt', async () => {
+  const { request, cookies } = browser('file::memory:');
+  cookies.set('oauth_state', 'latest');
+  for (const query of ['?error=access_denied&state=older', '?error=access_denied']) {
+    request.url.search = query;
+    await assert.rejects(async () => login(request), /^Error: 302 \/$/);
+    assert.equal(cookies.get('oauth_state'), 'latest');
+  }
+});
