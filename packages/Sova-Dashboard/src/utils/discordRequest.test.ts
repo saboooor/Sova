@@ -37,6 +37,10 @@ test('HTTP, network and malformed response errors do not become guild data', asy
   await assert.rejects(fetchData(url, request), { status: 503 });
   globalThis.fetch = async () => new Response('not JSON');
   await assert.rejects(fetchData(url, request), { status: 502 });
+  for (const body of [{ code: 10004, message: 'Unknown Guild' }, { retry_after: 1 }]) {
+    globalThis.fetch = async () => Response.json(body);
+    await assert.rejects(fetchData(url, request), { status: 502 });
+  }
   globalThis.fetch = async () => { throw new Error('offline'); };
   await assert.rejects(fetchData(url, request), { status: 503 });
 });

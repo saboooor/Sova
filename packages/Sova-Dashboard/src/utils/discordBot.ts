@@ -37,7 +37,9 @@ export async function discordRequest<T>(
     if (result.status === 204 && method !== 'GET') return undefined as T;
     const data = await result.json().catch(() => undefined);
     if (result.ok) {
-      if (!data || typeof data !== 'object') throw new DiscordBotError(502);
+      if (!data || typeof data !== 'object' || typeof data.code === 'number' || 'retry_after' in data) {
+        throw new DiscordBotError(502);
+      }
       return data as T;
     }
     if (result.status !== 429 || attempt >= 2 || typeof data?.retry_after !== 'number'
