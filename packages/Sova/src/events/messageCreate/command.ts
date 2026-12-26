@@ -3,25 +3,17 @@ import checkPerms, { type PermissionChannel } from '~/util/misc/checkPerms';
 import commands from '~/lists/cmdsprivate';
 
 export default async (client: Client<true>, message: Message<true>) => {
-  // If the bot can't read message history or send messages, don't execute a command
-  if (message.webhookId || message.author.bot) return;
-  if (!message.guild) return;
-  const initialPermCheck = checkPerms(['SendMessages', 'ReadMessageHistory'], message.guild.members.me!, message.channel as PermissionChannel);
-  if (initialPermCheck) return;
-
-  // If message doesn't start with the prefix, return
+  if (message.webhookId || message.author.bot || !message.guild) return;
   if (!message.content.startsWith(`${client.user}`)) return;
 
-  // Get args by splitting the message by the spaces and getting rid of the prefix
-  const args = message.content.split(' ');
-  args.shift();
-  if (!args[0]) return;
+  const [, name, ...args] = message.content.split(' ');
+  if (!name) return;
 
-  // Get the command name from the first arg and get rid of the first arg
-  const commandName = args.shift()?.toLowerCase();
+  // Channel permission resolution is only needed for a potential command.
+  const me = message.guild.members.me;
+  if (!me || checkPerms(['SendMessages', 'ReadMessageHistory'], me, message.channel as PermissionChannel)) return;
 
-  // Get the command from the commandName, if it doesn't exist, return
-  const command = commands.get(commandName ?? '');
+  const command = commands.get(name.toLowerCase());
   if (!command) {
     const himsg = await message.reply({ content: `## Hi! I'm ${client.user?.username}\nDo a /help command for help!` });
     setTimeout(() => { himsg.delete().catch(err => logger.error(err)); }, 10000);
