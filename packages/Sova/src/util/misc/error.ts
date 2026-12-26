@@ -43,7 +43,7 @@ export async function errorFunc(err: unknown, target: ErrorTarget, userError?: b
   }
   catch (replyError) {
     logger.warn(replyError);
-    if (target instanceof Message && target.channel.isSendable()) {
+    if (target instanceof Message && target.channel?.isSendable()) {
       await target.channel.send({ ...payload, flags: MessageFlags.IsComponentsV2 }).catch(err => logger.warn(err));
     }
   }

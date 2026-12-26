@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { type CommandInteraction, MessageFlags } from 'discord.js';
+import { type CommandInteraction, Message, MessageFlags } from 'discord.js';
 import { createLogger } from 'winston';
 import { errorFunc } from '../src/util/misc/error';
 
@@ -61,4 +61,14 @@ test('reply and support delivery failures are both handled', async () => {
   const { interaction, sends } = target({}, true);
   await errorFunc(null, interaction);
   assert.deepEqual(sends.map(s => s.method), ['reply', 'support']);
+});
+
+test('a message whose channel disappeared still reports the original failure to support', async () => {
+  const { interaction, sends } = target();
+  // Exercise discord.js Message.reply with a missing channel.
+  const message = Object.create(Message.prototype, {
+    id: { value: interaction.id }, client: { value: interaction.client }, channel: { value: null },
+  }) as Message;
+  await errorFunc(new Error('command failed'), message);
+  assert.deepEqual(sends.map(s => s.method), ['support']);
 });
