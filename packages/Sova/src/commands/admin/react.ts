@@ -1,8 +1,8 @@
-import { InteractionContextType, PermissionsBitField } from 'discord.js';
+import { InteractionContextType, messageLink, PermissionsBitField } from 'discord.js';
 import { Command } from '~/lists/Objects';
 import { CheckGreen } from '~/dict/emoji';
 
-export const react: Command<'cached'> = {
+export const react: Command = {
   description: 'Add a reaction to a message',
   defer: true,
   cmd: cmd => cmd
@@ -24,20 +24,28 @@ export const react: Command<'cached'> = {
       InteractionContextType.BotDM,
     ),
   flags: ['Ephemeral'],
-  botChannelPerms: ['AddReactions'],
-  async execute(interaction, client) {
-    try {
-      const messageId = interaction.options.getString('id', true);
-
-      const emoji = interaction.options.getString('emoji', true);
-      await interaction.channel?.messages.react(messageId, emoji)
-        .catch(err => {
-          error(`Reaction failed!\n\`${err}\`\nUse an emote from a server that ${client.user.username} is in or an emoji.`, interaction, true);
-          return;
-        });
-
-      interaction.editReply({ content: `${CheckGreen.getString()} **Added reaction ${emoji} to [this message](${messageId})!**` });
+  botChannelPerms: ['AddReactions', 'ReadMessageHistory'],
+  async execute(interaction) {
+    const messageId = interaction.options.getString('id', true).trim();
+    const emoji = interaction.options.getString('emoji', true).trim();
+    const { channel, guildId } = interaction;
+    if (!channel || !/^\d{17,20}$/.test(messageId)) {
+      await interaction.editReply('Enter the ID of a message in this channel.');
+      return;
     }
-    catch (err) { error(err, interaction); }
+
+    try {
+      await channel.messages.react(messageId, emoji);
+    }
+    catch {
+      await interaction.editReply('I could not add that reaction. Check the message ID, my channel permissions and whether I can use that emoji.');
+      return;
+    }
+
+    const link = guildId ? messageLink(channel.id, messageId, guildId) : messageLink(channel.id, messageId);
+    await interaction.editReply({
+      content: `${CheckGreen.getString()} **Added reaction ${emoji} to [this message](${link})!**`,
+      allowedMentions: { parse: [] },
+    });
   },
 };
