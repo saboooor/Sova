@@ -20,17 +20,18 @@ export async function getUserInfo(user: User, interaction: ButtonInteraction | C
     const activitystack = [`**${activity.name}**`];
     if (activity.details) activitystack.push(`\n${activity.details}`);
     if (activity.state) activitystack.push(`\n${activity.state}`);
-    if (activity.timestamps && activity.timestamps.start && activity.timestamps.end) {
-      const start = new Date(activity.timestamps.start);
-      const current = Number(new Date()) - Number(start);
-      const total = Number(new Date(activity.timestamps.end)) - Number(start);
+    const start = activity.timestamps?.start?.getTime();
+    const end = activity.timestamps?.end?.getTime();
+    if (start != null && end != null && end > start) {
+      const total = end - start;
+      const current = Math.min(total, Math.max(0, Date.now() - start));
       activitystack.push(`\n\`${convertTime(current)} ${progressbar(total, current, 10, '▬', '🔘')} ${convertTime(total)}\``);
     }
-    else if (activity.timestamps && activity.timestamps.start) {
-      activitystack.push(`\n-# Started <t:${Math.round(Number(activity.timestamps.start) / 1000)}:R>`);
+    else if (start != null && Number.isFinite(start)) {
+      activitystack.push(`\n-# Started <t:${Math.round(start / 1000)}:R>`);
     }
-    else if (activity.timestamps && activity.timestamps.end) {
-      activitystack.push(`\n-# Ends <t:${Math.round(Number(activity.timestamps.end) / 1000)}:R>`);
+    else if (end != null && Number.isFinite(end)) {
+      activitystack.push(`\n-# Ends <t:${Math.round(end / 1000)}:R>`);
     }
     else if (activity.createdTimestamp) {
       activitystack.push(`\n-# Created <t:${Math.round(activity.createdTimestamp / 1000)}:R>`);
