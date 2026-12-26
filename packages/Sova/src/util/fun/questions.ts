@@ -79,11 +79,13 @@ export default async function playQuestions(interaction: ChatInputCommandInterac
     ...render(game), allowedMentions: { users: [guesser.id] }, flags: MessageFlags.IsComponentsV2, withResponse: true,
   });
   const message = response.resource?.message ?? await interaction.fetchReply();
+  // Without an editable channel message, finish before the interaction token expires.
+  const useToken = !message.channel || message.flags.has(MessageFlags.Ephemeral);
   const key = `questions:${message.id}`;
   // Keep the answer inside this game. Buttons and modals carry only the
   // current round and action and are collected from this message alone.
   const collector = new InteractionCollector<ButtonInteraction | ModalSubmitInteraction>(interaction.client, {
-    message, time: 7_200_000,
+    message, time: useToken ? 14 * 60_000 : 7_200_000,
     filter: input => (input.isButton() || input.isModalSubmit()) && input.customId.startsWith('questions|'),
   });
 
@@ -126,7 +128,7 @@ export default async function playQuestions(interaction: ChatInputCommandInterac
         collector.stop('finished');
         return;
       }
-      collector.resetTimer({ time: 3_600_000 });
+      if (!useToken) collector.resetTimer({ time: 3_600_000 });
       return { next, choosing: action === 'choose' };
     }).then(async update => {
       // Notifications must not hold up the next interaction's acknowledgement.
@@ -134,7 +136,7 @@ export default async function playQuestions(interaction: ChatInputCommandInterac
       if (update.choosing) {
         await input.followUp({ content: `Your answer is **${update.next.answer}**.`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       }
-      if (collector.ended || game !== update.next || !message.channel?.isSendable()) return;
+      if (useToken || collector.ended || game !== update.next || !message.channel?.isSendable()) return;
       const notify = turn(game).player;
       const ping = await message.channel.send({ content: `${notify}`, allowedMentions: { users: [notify.id] } });
       await ping.delete();
@@ -144,7 +146,10 @@ export default async function playQuestions(interaction: ChatInputCommandInterac
   collector.on('end', (_, reason) => {
     if (reason !== 'time') return;
     void runSerially(key, async () => {
-      if (!game.result) await message.edit(render({ ...game, result: 'timeout' }));
+      if (game.result) return;
+      const board = render({ ...game, result: 'timeout' });
+      if (useToken) await interaction.editReply(board);
+      else await message.edit(board);
     }).catch(err => logger.warn(err));
   });
   return collector;

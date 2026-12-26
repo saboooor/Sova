@@ -15,7 +15,7 @@ const host = player('111111111111111111');
 const guesser = player('222222222222222222');
 const spectator = player('333333333333333333');
 
-async function game(limit = 21, channel = { isSendable: () => false }) {
+async function game(limit = 21, channel: { isSendable: () => boolean } | null = { isSendable: () => false }, ephemeral = false) {
   const client = new Client({ intents: [] });
   const publicUpdates: string[] = [];
   const privateReplies: { content: string; flags: number }[] = [];
@@ -23,10 +23,12 @@ async function game(limit = 21, channel = { isSendable: () => false }) {
   const update = async (payload: unknown) => publicUpdates.push(JSON.stringify(payload));
   const message = {
     id: '444444444444444444', channelId: 'channel', guildId: 'guild',
-    channel, edit: update,
+    channel, flags: { has: () => ephemeral }, edit: update,
   };
+  const replyEdits: string[] = [];
   const interaction = {
     client, user: host,
+    editReply: async (payload: unknown) => replyEdits.push(JSON.stringify(payload)),
     reply: async (payload: unknown) => {
       await update(payload);
       return { resource: { message } };
@@ -50,7 +52,7 @@ async function game(limit = 21, channel = { isSendable: () => false }) {
     });
     await drain();
   };
-  return { publicUpdates, privateReplies, prompts, send, collector, drain };
+  return { publicUpdates, privateReplies, prompts, send, collector, drain, replyEdits };
 }
 
 test('the secret stays with the host until the host confirms a correct guess', async () => {
@@ -111,6 +113,21 @@ test('timeout removes the controls without revealing the answer', async () => {
   await drain();
   assert.match(publicUpdates.at(-1)!, /Time ran out/);
   assert.doesNotMatch(publicUpdates.at(-1)!, /secret|custom_id/);
+});
+
+test('uncached and ephemeral games expire through the original interaction before its token expires', async () => {
+  for (const ephemeral of [false, true]) {
+    const { replyEdits, send, collector, drain } = await game(21, ephemeral ? undefined : null, ephemeral);
+    let extended = false;
+    collector.resetTimer = () => { extended = true; };
+    await send(host, '0|choose', 'secret');
+    collector.stop('time');
+    await drain();
+    assert.match(replyEdits[0] ?? '', /Time ran out/);
+    assert.doesNotMatch(replyEdits[0]!, /secret|custom_id/);
+    assert.ok(collector.options.time! > 0 && collector.options.time! < 15 * 60_000);
+    assert.equal(extended, false);
+  }
 });
 
 test('a maximum-length game stays under the component text limit', async () => {
