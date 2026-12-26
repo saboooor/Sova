@@ -39,13 +39,13 @@ function fixture(failing = '') {
   ]);
   const customer = { id: 'customer', name: 'Sova User', members: members.filter(m => m.roles.cache.has('customer')) };
   const server = {
-    ownerId: 'other', members: { cache: members },
+    available: true, ownerId: 'other', members: { cache: members },
     roles: { cache: new Collection<string, { id: string; name: string }>([
       ['customer', customer], [community, { id: community, name: 'Community' }],
     ]) },
   };
-  const guilds = new Collection<string, { ownerId: string }>([[support, server]]);
-  for (let i = 0; i < 100; i++) guilds.set(String(i), { ownerId: 'owner' });
+  const guilds = new Collection<string, { ownerId: string; available: boolean }>([[support, server]]);
+  for (let i = 0; i < 100; i++) guilds.set(String(i), { ownerId: 'owner', available: true });
   const client = { user: { username: 'Sova' }, guilds: { cache: guilds } } as unknown as Client<true>;
   return { client, calls, completed };
 }
@@ -62,4 +62,11 @@ test('one rejected role change does not interrupt other members', async () => {
   const { client, completed } = fixture('owner');
   await sync(client);
   assert.deepEqual(completed.sort(), ['remove:former:customer', `add:new:${community}`].sort());
+});
+
+test('an unavailable guild prevents speculative removals but allows verified grants', async () => {
+  const { client, calls } = fixture();
+  Object.assign(client.guilds.cache.get('0')!, { available: false, ownerId: undefined });
+  await sync(client);
+  assert.deepEqual(calls.sort(), ['add:owner:customer', `add:new:${community}`].sort());
 });

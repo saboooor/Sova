@@ -2,11 +2,16 @@ import type { Client, GuildMember } from 'discord.js';
 
 export default async (client: Client<true>) => {
   const support = client.guilds.cache.get('811354612547190794');
-  if (!support) return;
+  if (!support?.available) return;
   const ownerRole = support.roles.cache.find(role => role.name === `${client.user.username} User`);
   if (!ownerRole) return;
   const communityRole = support.roles.cache.get('971827078775328858');
-  const owners = new Set(client.guilds.cache.map(guild => guild.ownerId));
+  const owners = new Set<string>();
+  let complete = true;
+  for (const guild of client.guilds.cache.values()) {
+    if (guild.available && guild.ownerId) owners.add(guild.ownerId);
+    else complete = false;
+  }
 
   async function update(member: GuildMember, roleId: string, add: boolean) {
     try {
@@ -25,7 +30,8 @@ export default async (client: Client<true>) => {
   for (const member of support.members.cache.values()) {
     const roles = member.roles.cache;
     const owner = owners.has(member.id);
-    if (roles.has(ownerRole.id) !== owner) pending.push(update(member, ownerRole.id, owner));
+    // A missing owner during startup is not evidence that the role should be removed.
+    if ((owner || complete) && roles.has(ownerRole.id) !== owner) pending.push(update(member, ownerRole.id, owner));
     if (communityRole && !roles.has(communityRole.id)) pending.push(update(member, communityRole.id, true));
     if (pending.length >= 5) await Promise.all(pending.splice(0));
   }
