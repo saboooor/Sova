@@ -65,7 +65,7 @@ async function saveCustomCommand(request: RequestEventBase, db: DB, { guild, cha
 
   let actions;
   try {
-    const reply = data.reply === undefined ? undefined : formField(data, 'reply');
+    const reply = data.reply === undefined ? undefined : formField(data, 'reply').replace(/\r\n?/g, '\n');
     if (reply !== undefined && data.actions !== undefined) throw new Error('Choose a reply or an action list.');
     if (reply !== undefined && (!reply.trim() || reply.length > 2000)) throw new Error('Enter a reply of 1–2,000 characters.');
     const input = reply === undefined ? formField(data, 'actions') : replyJSON(reply, formField(data, 'publicReply') === 'on');

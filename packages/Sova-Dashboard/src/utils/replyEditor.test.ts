@@ -70,3 +70,9 @@ test('invalid or ambiguous replies fail before registration, and advanced JSON s
   assert.ok(!registrations.includes('invalid'));
   assert.deepEqual(await save('advanced', { actions: JSON.stringify(actions) }), actions);
 });
+
+test('form line endings preserve a full-length multiline reply', async () => {
+  const content = 'x\n'.repeat(999) + 'ok';
+  const reply = content.replaceAll('\n', '\r\n');
+  assert.deepEqual(await save('multiline', { reply }), [{ type: 1, content, ephemeral: true }]);
+});
