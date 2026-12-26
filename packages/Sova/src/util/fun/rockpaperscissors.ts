@@ -75,9 +75,13 @@ export default async function createRPS(user: User, opponent: User, interaction:
   }
 
   const message = await interaction.editReply(render());
+  // User-installed and private responses may have no editable channel message.
+  // Finish those rounds before the original interaction token expires.
+  const useToken = !message.channel || message.flags.has(MessageFlags.Ephemeral);
+  const editBoard = (board: ReturnType<typeof render>) => useToken ? interaction.editReply(board) : message.edit(board);
   const collector = message.createMessageComponentCollector<ComponentType.Button>({
     filter: input => input.customId.startsWith(prefix),
-    time: 3_600_000,
+    time: useToken ? 14 * 60_000 : 3_600_000,
   });
   const key = `rps:${message.id}`;
   collector.on('collect', input => {
@@ -99,10 +103,10 @@ export default async function createRPS(user: User, opponent: User, interaction:
     void reply(`${CheckGreen.getString()} **Selected ${describe(choice)}!**`);
     if (choices.size === 2) collector.stop('finished');
     const board = render();
-    void runSerially(key, () => message.edit(board)).catch(err => logger.warn(err));
+    void runSerially(key, () => editBoard(board)).catch(err => logger.warn(err));
   });
 
   collector.on('end', (_, reason) => {
-    if (reason === 'time') void runSerially(key, () => message.edit(render(true))).catch(err => logger.warn(err));
+    if (reason === 'time') void runSerially(key, () => editBoard(render(true))).catch(err => logger.warn(err));
   });
 }

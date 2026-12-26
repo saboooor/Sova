@@ -5,7 +5,7 @@ import { type ButtonInteraction, MessageFlags, type User } from 'discord.js';
 import createRPS from '../src/util/fun/rockpaperscissors';
 import runSerially from '../src/util/guild/runSerially';
 
-async function round(bot = false) {
+async function round(bot = false, cached = true) {
   const player = (id: string, bot = false) => ({
     id, bot, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://cdn.discordapp.com/embed/avatars/0.png',
   }) as unknown as User;
@@ -18,10 +18,18 @@ async function round(bot = false) {
     ended: false,
     stop(reason: string) { this.ended = true; events.emit('end', [], reason); },
   });
+  let timeout = 0;
+  let channelEdits = 0;
   const message = {
     id: 'board',
-    createMessageComponentCollector: () => collector,
+    channel: cached ? {} : null,
+    flags: { has: () => false },
+    createMessageComponentCollector: ({ time }: { time: number }) => {
+      timeout = time;
+      return collector;
+    },
     async edit(payload: unknown) {
+      channelEdits++;
       await Promise.resolve();
       boards.push(JSON.stringify(payload));
     },
@@ -29,7 +37,7 @@ async function round(bot = false) {
   const interaction = {
     user: bot ? first : second, id: 'rematch',
     async editReply(payload: unknown) {
-      await message.edit(payload);
+      boards.push(JSON.stringify(payload));
       return message;
     },
   } as unknown as ButtonInteraction;
@@ -39,8 +47,20 @@ async function round(bot = false) {
     reply: async (payload: typeof responses[number]) => responses.push(payload),
   });
   const flush = () => runSerially('rps:board', async () => {});
-  return { play, flush, boards, responses, collector };
+  return { play, flush, boards, responses, collector, timeout, channelEdits: () => channelEdits };
 }
+
+test('uncached channels use the interaction for moves and expiry before its token expires', async () => {
+  const { play, flush, boards, collector, timeout, channelEdits } = await round(false, false);
+  play('one', 'rock');
+  await flush();
+  assert.match(boards.at(-1)!, /Waiting for/);
+  collector.stop('time');
+  await flush();
+  assert.match(boards.at(-1)!, /Time ran out/);
+  assert.equal(channelEdits(), 0);
+  assert.ok(timeout > 0 && timeout < 15 * 60_000);
+});
 
 test('a rematch initiated by player two still waits for both players', async () => {
   const { play, flush, boards, responses, collector } = await round();
