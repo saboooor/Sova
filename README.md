@@ -50,7 +50,7 @@ I'm not perfect at coding this bot so if you do find any bugs, [contact us here]
 
 - **Moderation** supports `/ban`, `/kick`, and `/unban` with banned-user autocomplete. Pass a duration such as `7d` to `/ban` for automatic expiry.
 - **Tickets** can be opened with `/ticket` or a panel published from the dashboard. Use the dashboard’s Tickets section for the staff role, category, transcripts, button or reaction controls, and optional inactivity auto-close.
-- **Suggestions** use `/suggest create`, `approve`, and `deny`. Members can subscribe to the decision with 🔔. Set the destination and discussion threads in the dashboard.
+- **Suggestions** use `/suggest create`, `approve`, and `deny`. Members can use `/suggest results` in a discussion thread or pass a message ID to see live 👍 and 👎 totals privately. React with 🔔 to subscribe to the decision. Set the destination and discussion threads in the dashboard.
 - **Personal voice channels** use `/voicechat` to create a channel and manage access. Set the category and default visibility in the dashboard.
 - **Server automation** includes reaction roles, automatic reactions, and custom slash commands. Configure them in the server dashboard alongside audit destinations, join and leave messages, moderation logs, and the long-message shortener.
 
