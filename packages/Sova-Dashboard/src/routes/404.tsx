@@ -2,20 +2,16 @@ import { component$ } from '@qwik.dev/core';
 import { DocumentHead, Link } from '@qwik.dev/router';
 import Sova from '~/components/images/Sova';
 import Home from 'lucide-icons-qwik/icons/Home';
-import { ContainerBuilder } from '@discordjs/builders';
 
 export default component$(() => {
   return (
     <section class="flex flex-col mx-auto max-w-xl px-4 justify-center min-h-[calc(100svh)] pt-24">
-      <h1 class="relative text-gray-100 text-3xl sm:text-6xl font-bold animate-in fade-in slide-in-from-top-8 anim-duration-1000">
-        <div class="font-semibold flex items-center gap-2 sm:gap-5 select-none">
-          <Sova size={200} class="mt-2 hidden sm:flex" />
-          <Sova size={100} class="mt-1 flex sm:hidden" />
-        </div>
-      </h1>
+      <div aria-hidden="true" class="relative flex items-center select-none animate-in fade-in slide-in-from-top-8 anim-duration-1000">
+        <Sova size={200} class="mt-2 hidden sm:flex" />
+        <Sova size={100} class="mt-1 flex sm:hidden" />
+      </div>
       <h1 class="font-bold text-red-500 text-2xl sm:text-5xl mt-16">
         404: Page not found
-        {JSON.stringify(new ContainerBuilder().addTextDisplayComponents(textDisplay => textDisplay.setContent('Page not found')).toJSON())}
       </h1>
       <p class="text-lg sm:text-2xl text-gray-400 my-6">
         Whoops! You've hit a dead-end.
