@@ -57,6 +57,8 @@ test('repeated URLs are each linked once and short times omit the date', async (
   const link = `[${url}](${url})`;
   const time = new Date(1000).toLocaleString('default', { hour: 'numeric', minute: 'numeric', hour12: true });
   assert.equal(await parseMentions(`${url} ${url} <t:1:t>`, guild), `${link} ${link} **${time}**`);
+  const formatted = `[Guide](${url}) <${url}> ${link}`;
+  assert.equal(await parseMentions(`${formatted} ${url}`, guild), `${formatted} ${link}`);
 });
 
 test('a failed role lookup is shared and retains the unknown role placeholder', async () => {

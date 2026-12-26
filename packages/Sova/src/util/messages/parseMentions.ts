@@ -1,6 +1,7 @@
 import type { Guild } from 'discord.js';
 
-const urlPattern = /https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)/g;
+// Leave Discord autolinks, Markdown link labels and link destinations intact.
+const urlPattern = /(?<!<|\[|\]\()https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)/g;
 const timestampPattern = /<t:(\d{1,13})(?::([tTdDfFR]))?>/g;
 const mentionPattern = /<(#|@&|@!?)(\d{17,20})>/g;
 const date = { month: 'long', day: 'numeric', year: 'numeric' } as const;
