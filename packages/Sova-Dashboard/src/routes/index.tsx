@@ -1,15 +1,25 @@
 import { component$ } from '@qwik.dev/core';
-import { Link, type DocumentHead } from '@qwik.dev/router';
+import { Link, useLocation, type DocumentHead } from '@qwik.dev/router';
 
 import AppWindow from 'lucide-icons-qwik/icons/AppWindow';
 import Sparkles from 'lucide-icons-qwik/icons/Sparkles';
 import SiDiscord from 'simple-icons-qwik/icons/SiDiscord';
 
 export default component$(() => {
+  const location = useLocation();
   return (
     <section class="min-h-svh flex justify-center relative overflow-hidden">
       <div id="hero" class="flex flex-col gap-24 md:flex-row text-gray-100 px-20 items-center justify-center md:justify-between pt-18 max-w-5xl xl:max-w-6xl 2xl:max-w-7xl w-full">
         <div class="relative flex flex-col gap-4 xl:gap-8">
+          {location.url.searchParams.get('error') === 'login' && (
+            <div role="alert" class="lum-card gap-3 p-4">
+              <p>We couldn’t sign you in with Discord.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="/login" class="lum-btn rounded-lum-2">Try again</a>
+                <Link href="/" class="lum-btn lum-bg-transparent rounded-lum-2">Dismiss</Link>
+              </div>
+            </div>
+          )}
           <h1 class="font-semibold tracking-tighter text-transparent bg-clip-text! bg-linear-to-t from-purple-200 to-blue-200 text-3xl/9 sm:text-5xl/14 md:text-6xl/18 motion-safe:slide-in-from-top-16 animate-in fade-in motion-safe:anim-duration-600">
             The only{' '}
             <span class="text-transparent bg-clip-text! bg-linear-to-br from-indigo-500 to-blue-100">
