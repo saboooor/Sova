@@ -1,29 +1,33 @@
-import { Client } from 'discord.js';
+import type { Client, GuildMember } from 'discord.js';
 
 export default async (client: Client<true>) => {
-  const sovaguild = client.guilds.cache.get('811354612547190794');
-  if (!sovaguild) return;
-  const role = sovaguild.roles.cache.find(r => r.name == `${client.user.username} User`);
-  if (!role) return;
-  const owners: string[] = [];
-  client.guilds.cache.forEach(async guild => {
-    if (!owners.includes(guild.ownerId)) owners.push(guild.ownerId);
-    const member = sovaguild.members.cache.get(guild.ownerId);
-    if (!member) return;
-    if (member.roles.cache.has(role.id)) return;
-    member.roles.add(role.id);
-    logger.info(`Added sova user role to ${member.user.username}`);
-  });
-  role.members.forEach(async member => {
-    if (owners.includes(member.id)) return;
-    member.roles.remove(role.id);
-    logger.info(`Removed sova user role from ${member.user.username}`);
-  });
+  const support = client.guilds.cache.get('811354612547190794');
+  if (!support) return;
+  const ownerRole = support.roles.cache.find(role => role.name === `${client.user.username} User`);
+  if (!ownerRole) return;
+  const communityRole = support.roles.cache.get('971827078775328858');
+  const owners = new Set(client.guilds.cache.map(guild => guild.ownerId));
 
-  const commrole = sovaguild.roles.cache.get('971827078775328858');
-  if (!commrole) return;
-  sovaguild.members.cache.forEach(member => {
-    if (member.roles.cache.has(commrole.id)) return;
-    member.roles.add(commrole.id);
-  });
+  async function update(member: GuildMember, roleId: string, add: boolean) {
+    try {
+      if (add) await member.roles.add(roleId);
+      else await member.roles.remove(roleId);
+      if (roleId === ownerRole?.id) {
+        logger.info(`${add ? 'Added' : 'Removed'} owner role for ${member.user.username}`);
+      }
+    }
+    catch (err) { logger.warn(err); }
+  }
+
+  // A member may own many guilds. Visit them once and limit the number of
+  // outstanding Discord requests during startup.
+  const pending: Promise<void>[] = [];
+  for (const member of support.members.cache.values()) {
+    const roles = member.roles.cache;
+    const owner = owners.has(member.id);
+    if (roles.has(ownerRole.id) !== owner) pending.push(update(member, ownerRole.id, owner));
+    if (communityRole && !roles.has(communityRole.id)) pending.push(update(member, communityRole.id, true));
+    if (pending.length >= 5) await Promise.all(pending.splice(0));
+  }
+  await Promise.all(pending);
 };
