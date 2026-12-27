@@ -1,9 +1,7 @@
 export default function convertTime(duration: number) {
-  let seconds: number | string = (duration / 1000) % 60;
-  let minutes: number | string = (duration / (1000 * 60)) % 60;
-  const hours: number | string = (duration / (1000 * 60 * 60)) % 24;
-  seconds = (seconds < 10) ? '0' + seconds : seconds;
-  if (duration < 3600000) return Math.floor(Number(minutes)) + ':' + Math.floor(Number(seconds));
-  minutes = (minutes < 10) ? '0' + minutes : minutes;
-  return Math.floor(Number(hours)) + ':' + Math.floor(Number(minutes)) + ':' + Math.floor(Number(seconds));
+  const total = Number.isFinite(duration) ? Math.max(0, Math.floor(duration / 1000)) : 0;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 }
