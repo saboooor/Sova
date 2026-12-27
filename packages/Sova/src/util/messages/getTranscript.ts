@@ -54,8 +54,27 @@ export default async function getTranscript(messages: Collection<string, Message
     logs.logs.push(json);
   }
   logs.logs.reverse();
-  const balls = await fetch('https://transcript.luminescent.dev', { method: 'POST', body: JSON.stringify(logs), headers: { 'Content-Type': 'application/json' } });
-  return (await balls.text()).replace(/"/g, '');
+  const response = await fetch('https://transcript.luminescent.dev', {
+    method: 'POST',
+    body: JSON.stringify(logs),
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Transcript upload failed (HTTP ${response.status}).`);
+
+  // The link is used directly as a Discord embed field. Fail here so callers
+  // can still send the ticket controls or publish the suggestion decision.
+  const invalid = new Error('Transcript service returned an invalid link.');
+  const body = (await response.text()).trim();
+  let link = body;
+  if (body.startsWith('"')) {
+    try { link = JSON.parse(body); }
+    catch { throw invalid; }
+  }
+  if (!/^https:\/\/\S+$/i.test(link)) throw invalid;
+  const url = URL.parse(link);
+  if (!url || url.username || url.password || url.href.length > 1024) throw invalid;
+  return url.href;
 }
 
 declare type Transcript = {
