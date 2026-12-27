@@ -1,8 +1,10 @@
-import { Collection, Message } from 'discord.js';
-import parseMentions from './parseMentions';
+import { Collection, type GuildMember, Message } from 'discord.js';
+import { createMentionParser } from './parseMentions';
 
 export default async function getTranscript(messages: Collection<string, Message<true>>) {
   const channel = messages.first()!.channel;
+  const parseMentions = createMentionParser(channel.guild);
+  const members = new Map<string, GuildMember | null>();
   const logs: Transcript = {
     guild: {
       id: channel.guild.id,
@@ -17,16 +19,20 @@ export default async function getTranscript(messages: Collection<string, Message
     logs: [],
   };
   for (const msg of messages.values()) {
-    await channel.guild.members.fetch(msg.author.id).catch(() => { return null; });
+    let member = msg.member ?? members.get(msg.author.id);
+    if (member === undefined) {
+      member = await channel.guild.members.fetch(msg.author.id).catch(() => null);
+      members.set(msg.author.id, member);
+    }
     const json: MessageJSON = {
       id: msg.id,
       time: Number(msg.createdAt),
       author: {
-        avatar: msg.member?.avatarURL() ?? msg.author.avatarURL() ?? 'https://cdn.discordapp.com/embed/avatars/0.png',
-        name: msg.member && msg.member.displayName ? msg.member.displayName : msg.author.username ?? 'Unknown User',
-        color: msg.member?.displayHexColor ?? undefined,
+        avatar: member?.avatarURL() ?? msg.author.avatarURL() ?? 'https://cdn.discordapp.com/embed/avatars/0.png',
+        name: member?.displayName ?? msg.author.username ?? 'Unknown User',
+        color: member?.displayHexColor ?? undefined,
       },
-      content: msg.content ? await parseMentions(msg.content, msg.guild!) : undefined,
+      content: msg.content ? await parseMentions(msg.content) : undefined,
       reactions: msg.reactions.cache.size > 0 ? msg.reactions.cache.map(r => ({ name: `${r.emoji}`, count: r.count })) : undefined,
       attachments: msg.attachments.size > 0 ? msg.attachments.map(a => ({ name: a.name, url: a.url })) : undefined,
       embeds: msg.embeds && msg.embeds.length ? [] : undefined,
@@ -37,11 +43,11 @@ export default async function getTranscript(messages: Collection<string, Message
         if (MsgEmbed.color) embedjson.color = MsgEmbed.color.toString(16);
         if (MsgEmbed.author) embedjson.author = MsgEmbed.author;
         if (MsgEmbed.title) embedjson.title = MsgEmbed.title;
-        if (MsgEmbed.description) embedjson.description = await parseMentions(MsgEmbed.description, msg.guild!);
+        if (MsgEmbed.description) embedjson.description = await parseMentions(MsgEmbed.description);
         if (MsgEmbed.fields && MsgEmbed.fields[0]) {
           embedjson.fields = [];
           for (const field of MsgEmbed.fields) {
-            const value = await parseMentions(field.value, msg.guild!);
+            const value = await parseMentions(field.value);
             embedjson.fields.push({ name: field.name, value, inline: field.inline });
           }
         }
