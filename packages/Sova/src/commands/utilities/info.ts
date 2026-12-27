@@ -8,6 +8,8 @@ export const info: Command = {
   cooldown: 10,
   async execute(interaction, client) {
     try {
+      const username = client.users.cache.get('249638347306303499')?.username;
+      const developer = username ? `${packageJSON.author} | @${username}` : packageJSON.author;
       const dependencies = {
         ...packageJSON.dependencies,
         ...packageJSON.devDependencies,
@@ -43,7 +45,7 @@ export const info: Command = {
           text => text
             .setContent(`**Bun Version**\n\`\`\`${process.versions.bun}\`\`\``),
           text => text
-            .setContent(`**Developer**\n\`\`\`${packageJSON.author} | @${client.users.cache.get('249638347306303499')!.username}\`\`\``),
+            .setContent(`**Developer**\n\`\`\`${developer}\`\`\``),
           text => text
             .setContent(`**Last restart**\n<t:${Math.ceil(Number(lastStarted) / 1000)}:R>`),
           text => text
