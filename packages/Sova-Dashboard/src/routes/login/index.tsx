@@ -33,6 +33,7 @@ export const onGet: RequestHandler = async (requestEvent) => {
     throw redirect(302, oauthUrl.toString());
   }
 
+  let stage = 'state validation';
   try {
     const state = url.searchParams.get('state');
     const expected = cookie.get('oauth_state')?.value;
@@ -41,6 +42,7 @@ export const onGet: RequestHandler = async (requestEvent) => {
     }
     cookie.delete('oauth_state', { path: '/' });
 
+    stage = 'token exchange';
     const tokenResponseData = await fetch('https://discord.com/api/v10/oauth2/token', {
       method: 'POST',
       body: new URLSearchParams({
@@ -60,12 +62,14 @@ export const onGet: RequestHandler = async (requestEvent) => {
       || !Number.isSafeInteger(oauthData.expires_in) || oauthData.expires_in <= 0) {
       throw new Error('OAuth token exchange failed');
     }
+    stage = 'profile lookup';
     const res = await fetch('https://discord.com/api/v10/users/@me', { headers: { authorization: `${oauthData.token_type} ${oauthData.access_token}` } });
     if (!res.ok) {
       throw new Error('Failed to fetch Discord user');
     }
     const userdata = await res.json();
 
+    stage = 'session storage';
     const db = await tursoDb(requestEvent);
     const previous = cookie.get('sessionid')?.value;
     const sessionId = crypto.randomUUID();
@@ -98,9 +102,9 @@ export const onGet: RequestHandler = async (requestEvent) => {
       maxAge: oauthData.expires_in,
     });
 
-  } catch (error) {
-    console.error(error);
-    throw redirect(302, `/?error=${error instanceof Error ? encodeURIComponent(error.message) : 'Unknown error'}`);
+  } catch {
+    console.error(`Discord login failed during ${stage}.`);
+    throw redirect(302, '/?error=login');
   }
   throw redirect(302, '/');
 };
