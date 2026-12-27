@@ -18,6 +18,18 @@ export function isUnknownBan(err: unknown) {
   return err instanceof DiscordAPIError && err.code === RESTJSONErrorCodes.UnknownBan;
 }
 
+export async function removeBan(guild: Guild, userId: string, reason: string) {
+  // Discord.js resolves a successful removal to null when the user is uncached.
+  const label = await guild.bans.remove(userId, reason)
+    .then(user => user?.username ?? userId)
+    .catch(err => {
+      if (!isUnknownBan(err)) throw err;
+      return null;
+    });
+  await clearTemporaryBan(guild.id, userId);
+  return label;
+}
+
 export async function moderationLog(guild: Guild, content: string) {
   try {
     await (await logChannel(guild))?.send({ content, allowedMentions: { parse: [] } });

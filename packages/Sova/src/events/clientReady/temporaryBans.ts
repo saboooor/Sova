@@ -3,7 +3,7 @@ import { schedule } from 'node-cron';
 import type { Client } from 'discord.js';
 import { db, temporaryBans } from '~/util/db/drizzle';
 import runSerially from '~/util/guild/runSerially';
-import { banKey, clearTemporaryBan, isUnknownBan, moderationLog } from '~/util/moderation/bans';
+import { banKey, moderationLog, removeBan } from '~/util/moderation/bans';
 
 export default function temporaryBanSchedule(client: Client<true>) {
   schedule('* * * * *', async () => {
@@ -17,14 +17,10 @@ export default function temporaryBanSchedule(client: Client<true>) {
         });
         if (!ban) return;
 
-        const user = await guild.bans.remove(userId, 'Temporary ban expired').catch(err => {
-          if (!isUnknownBan(err)) throw err;
-          return null;
-        });
-        await clearTemporaryBan(guildId, userId);
-        if (!user) return;
-        await user.send(`Your temporary ban from **${guild.name}** expired.`).catch(err => logger.warn(err));
-        await moderationLog(guild, `Temporary ban expired for ${user}.`);
+        const label = await removeBan(guild, userId, 'Temporary ban expired');
+        if (label === null) return;
+        await guild.client.users.send(userId, `Your temporary ban from **${guild.name}** expired.`).catch(err => logger.warn(err));
+        await moderationLog(guild, `Temporary ban expired for <@${userId}>.`);
       }).catch(err => logger.warn(err));
     }
   }, { noOverlap: true });
