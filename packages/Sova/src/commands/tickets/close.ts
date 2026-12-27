@@ -6,8 +6,10 @@ export const close: Command<'cached'> = {
   description: 'Close this support ticket',
   defer: true,
   flags: ['Ephemeral'],
-  cmd: guildOnly,
+  cmd: cmd => guildOnly(cmd).addStringOption(option => option.setName('reason')
+    .setDescription('Why this ticket is closing. Shared with participants and staff.').setMaxLength(1024)),
   async execute(interaction) {
-    await interaction.editReply(await manageTicket(interaction.member, interaction.channel, 'close'));
+    const reason = interaction.options.getString('reason');
+    await interaction.editReply(await manageTicket(interaction.member, interaction.channel, 'close', undefined, reason));
   },
 };
