@@ -1,16 +1,13 @@
-import { Client, EmbedBuilder, TextChannel } from 'discord.js';
+import { type Client, EmbedBuilder } from 'discord.js';
 
-export default async function addVote(body: {
-  id?: string;
-  user?: string;
-}, client: Client) {
-  const user = body.id ? client.users.cache.get(body.id) : body.user ? client.users.cache.get(body.user) : undefined;
-  if (!user) logger.info(`Got vote from ${body.id || body.user}!`);
-  else logger.info(`Got vote from ${user.username}!`);
-  const VoteEmbed = new EmbedBuilder()
+export default async function addVote(userId: string, client: Client) {
+  const channel = client.guilds.cache.get('811354612547190794')?.channels.cache.get('931848198773948427');
+  if (!channel?.isSendable()) throw new Error('The vote notification channel is unavailable.');
+
+  const embed = new EmbedBuilder()
     .setColor('Random')
     .setTitle('Vote Received!')
-    .setDescription(`Thank you for voting, <@${user?.id || body.id || body.user}>!`);
-  const channel = client.guilds.cache.get('811354612547190794')!.channels.cache.get('931848198773948427') as TextChannel;
-  channel?.send({ embeds: [VoteEmbed] });
+    .setDescription(`Thank you for voting, <@${userId}>!`);
+  await channel.send({ embeds: [embed] });
+  logger.info(`Got vote from ${client.users.cache.get(userId)?.username ?? userId}!`);
 }
