@@ -1,6 +1,6 @@
 import { component$ } from '@qwik.dev/core';
 import { APIMessageTopLevelComponent, ComponentType } from 'discord-api-types/payloads/v10';
-import { SelectMenu } from '@luminescent/ui-qwik';
+import { Dropdown } from '@luminescent/ui-qwik';
 import Check from 'lucide-icons-qwik/icons/Check';
 import Image from 'lucide-icons-qwik/icons/Image';
 import Plus from 'lucide-icons-qwik/icons/Plus';
@@ -30,12 +30,12 @@ export const MessageBuilder = component$(({ components, isInContainer = false }:
     'w-full': isInContainer,
   }}>
     <div class="flex items-center gap-4">
-      <SelectMenu customDropdown class="lum-bg-transparent">
+      <Dropdown class="lum-bg-transparent">
         <span q:slot="dropdown" class="flex items-center gap-2">
           <Plus size={20} />
           Add Component
         </span>
-        <button q:slot="extra-buttons" class="lum-btn" onClick$={() => {
+        <button class="lum-btn" onClick$={() => {
           components.push(
             new TextDisplayBuilder()
               .setContent('Hello, World!')
@@ -44,7 +44,7 @@ export const MessageBuilder = component$(({ components, isInContainer = false }:
         }}>
           Add Text Display Component
         </button>
-        <button q:slot="extra-buttons" class="lum-btn" onClick$={() => {
+        <button class="lum-btn" onClick$={() => {
           components.push(
             new SeparatorBuilder()
               .toJSON(),
@@ -52,7 +52,7 @@ export const MessageBuilder = component$(({ components, isInContainer = false }:
         }}>
           Add Separator Component
         </button>
-        <button q:slot="extra-buttons" class="lum-btn" onClick$={() => {
+        <button class="lum-btn" onClick$={() => {
           components.push(
             new MediaGalleryBuilder()
               .addItems(item => item
@@ -64,7 +64,7 @@ export const MessageBuilder = component$(({ components, isInContainer = false }:
         }}>
           Add Media Gallery Component
         </button>
-      </SelectMenu>
+      </Dropdown>
       {!isInContainer &&
         <button class="lum-btn" onClick$={() => {
           components.push(

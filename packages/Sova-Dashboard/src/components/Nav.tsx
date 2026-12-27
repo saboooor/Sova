@@ -1,6 +1,6 @@
 import { component$ } from '@qwik.dev/core';
 import { Link, LoaderSignal } from '@qwik.dev/router';
-import { Nav, SelectMenu } from '@luminescent/ui-qwik';
+import { Nav, Dropdown } from '@luminescent/ui-qwik';
 import SiGithub from 'simple-icons-qwik/icons/SiGithub';
 import SiDiscord from 'simple-icons-qwik/icons/SiDiscord';
 import AppWindow from 'lucide-icons-qwik/icons/AppWindow';
@@ -33,13 +33,13 @@ export default component$(({ session }: {
 
       <div q:slot="end" class="hidden items-center gap-2 sm:flex">
         {session.value ? (
-          <SelectMenu id="profile" class="lum-bg-transparent hover:lum-bg-nav-bg rounded-lum-2" panelClass="lum-bg rounded-lum-1">
+          <Dropdown id="profile" class="lum-bg-transparent hover:lum-bg-nav-bg rounded-lum-2" panelProps={{ class: 'lum-bg rounded-lum-1' }}>
             <img q:slot="dropdown" src={session.value.pfp ?? 'https://cdn.discordapp.com/embed/avatars/0.png'}
               alt="Account menu" class="rounded-full min-h-6 max-h-6 min-w-6 max-w-6" width={24} height={24} />
-            <a href="/logout" q:slot="extra-buttons" class={navButton}>
+            <a href="/logout" class={navButton}>
               <LogOut size={20} /> Logout
             </a>
-          </SelectMenu>
+          </Dropdown>
         ) : <Login />}
         <Invite />
         <SocialButtons />

@@ -58,9 +58,9 @@
         "@discordjs/builders": "^1.14.1",
         "@eslint/js": "^10.0.1",
         "@libsql/client": "^0.17.3",
-        "@luminescent/icons-qwik": "0.1.1",
-        "@luminescent/ui": "^7.2.2",
-        "@luminescent/ui-qwik": "7.0.0-2",
+        "@luminescent/icons-qwik": "0.1.3",
+        "@luminescent/ui": "^7.2.3",
+        "@luminescent/ui-qwik": "7.1.0",
         "@qwik.dev/core": "2.0.0-rc.6",
         "@qwik.dev/router": "2.0.0-rc.6",
         "@sova/drizzle-schema": "workspace:*",
@@ -301,11 +301,11 @@
 
     "@libsql/win32-x64-msvc": ["@libsql/win32-x64-msvc@0.5.29", "", { "os": "win32", "cpu": "x64" }, "sha512-4/0CvEdhi6+KjMxMaVbFM2n2Z44escBRoEYpR+gZg64DdetzGnYm8mcNLcoySaDJZNaBd6wz5DNdgRmcI4hXcg=="],
 
-    "@luminescent/icons-qwik": ["@luminescent/icons-qwik@0.1.1", "", {}, "sha512-W69uzPt9qAhqShl74bma9yzRqXv8FNJLz3R/R6vC4Z5rXYaZJ4W2fcITOUX33WBmKIlq6YNPrm6rWWY6tfMikw=="],
+    "@luminescent/icons-qwik": ["@luminescent/icons-qwik@0.1.3", "", { "peerDependencies": { "@qwik.dev/core": "^2.0.0-rc.6" } }, "sha512-Ba8jmpHh4JZuuR8nCMAE47q4Bcu+MdkAeVlpSrEFqwriAvugShOUunkwWMFR9dR3nCNn1g71TxOGcDGp7MNneQ=="],
 
-    "@luminescent/ui": ["@luminescent/ui@7.2.2", "", {}, "sha512-QAtQgtz/Of38mBAWt6pr0hK030Y8fjxFCTyktQgA4lmbDawkMFVNUZ/AmI0d2KhNMXUYt2b3XnCkH8cfiTUjfg=="],
+    "@luminescent/ui": ["@luminescent/ui@7.2.3", "", {}, "sha512-MWAWmqZXjsOQeC7vwvnJtFc+WvWzPi33m+8alrM5qaZERbtQwwMFSS7HTUPAn7hvOiKgXzrqJNIQr6plUvP6LQ=="],
 
-    "@luminescent/ui-qwik": ["@luminescent/ui-qwik@7.0.0-2", "", { "peerDependencies": { "@luminescent/ui": "6.8.3-1" } }, "sha512-Hyp64qzRRaI0SExLDWGmdnc/2iJZDfear7u5WhAre/nxe5D5NPB3g7D2PoVIENyLeK2S6WMfuFo2VpS+5QlqcQ=="],
+    "@luminescent/ui-qwik": ["@luminescent/ui-qwik@7.1.0", "", { "peerDependencies": { "@luminescent/ui": "7.2.3", "@qwik.dev/core": "^2.0.0-rc.6" } }, "sha512-Q+H9++UTrtBJievQxFBjv9TiQFzq2/ZTmNC6Zeae7NMn/WCPb2F/F8SQr+es6RgUUdvkvH2cD9/wPpru3/s+Ag=="],
 
     "@mdx-js/mdx": ["@mdx-js/mdx@3.1.1", "", { "dependencies": { "@types/estree": "^1.0.0", "@types/estree-jsx": "^1.0.0", "@types/hast": "^3.0.0", "@types/mdx": "^2.0.0", "acorn": "^8.0.0", "collapse-white-space": "^2.0.0", "devlop": "^1.0.0", "estree-util-is-identifier-name": "^3.0.0", "estree-util-scope": "^1.0.0", "estree-walker": "^3.0.0", "hast-util-to-jsx-runtime": "^2.0.0", "markdown-extensions": "^2.0.0", "recma-build-jsx": "^1.0.0", "recma-jsx": "^1.0.0", "recma-stringify": "^1.0.0", "rehype-recma": "^1.0.0", "remark-mdx": "^3.0.0", "remark-parse": "^11.0.0", "remark-rehype": "^11.0.0", "source-map": "^0.7.0", "unified": "^11.0.0", "unist-util-position-from-estree": "^2.0.0", "unist-util-stringify-position": "^4.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" } }, "sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ=="],
 
