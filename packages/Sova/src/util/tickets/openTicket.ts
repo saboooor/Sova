@@ -32,7 +32,7 @@ export function ticketPermissions(member: GuildMember, userIds: string[], roleId
 export default async function openTicket(member: GuildMember, description?: string) {
   const { guild } = member;
   return runSerially(ticketKey(guild.id, member.id), async () => {
-    const config = (await getGuildSettings(guild.id))?.Tickets;
+    const config = (await getGuildSettings(guild.id, { fresh: true }))?.Tickets;
     if (config?.enabled === false) return 'Tickets are disabled in this server.';
     if (!guild.members.me?.permissions.has(['ManageChannels', 'ManageRoles'])) {
       return 'I need Manage Channels and Manage Roles to open a private ticket.';

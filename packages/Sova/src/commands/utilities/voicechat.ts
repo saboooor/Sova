@@ -35,7 +35,7 @@ export const voicechat: Command<'cached'> = {
 
       if (subcommand === 'create') {
         if (channel) return `You already have a voice channel at ${channel}.`;
-        const config = (await getGuildSettings(guild.id))?.VoiceChats;
+        const config = (await getGuildSettings(guild.id, { fresh: true }))?.VoiceChats;
         await ensureGuildSettings(guild.id);
         const permissionOverwrites: OverwriteResolvable[] = [
           { id: guild.client.user.id, type: OverwriteType.Member, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect] },

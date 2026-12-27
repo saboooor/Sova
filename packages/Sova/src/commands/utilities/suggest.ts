@@ -56,7 +56,7 @@ export const suggest: Command<'cached'> = {
   },
   async execute(interaction, client) {
     const { guild, member, options, user } = interaction;
-    const config = (await getGuildSettings(guild.id))?.Suggestions;
+    const config = (await getGuildSettings(guild.id, { fresh: true }))?.Suggestions;
     const channel = suggestionChannel(textChannel(guild, config?.channelId) ?? interaction.channel);
     if (!channel?.isSendable()) {
       await interaction.editReply('Choose a text channel for suggestions.');

@@ -11,10 +11,10 @@ export function categoryId(guild: Guild, id?: string) {
 }
 
 export async function logChannel(guild: Guild) {
-  return textChannel(guild, (await getGuildSettings(guild.id))?.LogChannelId);
+  return textChannel(guild, (await getGuildSettings(guild.id, { fresh: true }))?.LogChannelId);
 }
 
 export async function auditChannel(guild: Guild, event: string, category: string) {
-  const logs = (await getGuildSettings(guild.id))?.AuditLogs;
+  const logs = (await getGuildSettings(guild.id, { fresh: true }))?.AuditLogs;
   return textChannel(guild, logs?.[event] ?? logs?.[category] ?? logs?.all);
 }

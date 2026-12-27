@@ -36,7 +36,7 @@ export default async function manageTicket(
     const ticket = await db.query.tickets.findFirst({ where });
     if (!ticket) return 'This ticket was deleted.';
 
-    const config = (await getGuildSettings(guild.id))?.Tickets;
+    const config = (await getGuildSettings(guild.id, { fresh: true }))?.Tickets;
     const admin = member.permissions.has('Administrator') || member.id === guild.client.user.id;
     const staff = admin || Boolean(config?.roleId && config.roleId !== guild.id && member.roles.cache.has(config.roleId));
     const canManage = staff || ticket.openerId === member.id;
