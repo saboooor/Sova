@@ -1,6 +1,6 @@
 import { component$, useStore, useVisibleTask$ } from '@qwik.dev/core';
 import { DocumentHead, Link, routeLoader$ } from '@qwik.dev/router';
-import { getBotAndUserGuilds } from '~/utils/discord';
+import { getBotAndUserGuilds, handleDiscordLoadError } from '~/utils/discord';
 import { getSessionFn } from '~/utils/auth';
 
 // returns guilds with mutual property indicating if the bot is in the guild or not
@@ -9,12 +9,8 @@ export const useGuilds = routeLoader$(async (requestEvent) => {
   const { redirect } = requestEvent;
   if (!session) throw redirect(302, '/login');
 
-  const guilds = await getBotAndUserGuilds(session.accessToken, requestEvent);
-  if (guilds instanceof Error) {
-    console.error(guilds);
-    throw redirect(302, `/?error=${encodeURIComponent(guilds.message)}`);
-  }
-  return guilds;
+  return getBotAndUserGuilds(session.accessToken, requestEvent)
+    .catch(err => handleDiscordLoadError(requestEvent, err));
 });
 
 export default component$(() => {

@@ -21,7 +21,7 @@ import GuildSettingsForm, { SettingsSelect, SettingsToggle } from '~/components/
 import Menu, { MenuCategory, MobileMenu } from '~/components/Menu';
 import MessageBuilder from '~/components/MessageBuilder';
 import { DiscordBotError } from '~/utils/discordBot';
-import { getGuild } from '~/utils/discord';
+import { getGuild, handleDiscordLoadError } from '~/utils/discord';
 import { tursoDb } from '~/utils/drizzle';
 import { getGuildAccess } from '~/utils/guildAccess';
 import { isSetupSection, loadGuildSetup, saveGuildSetup } from '~/utils/guildSetup';
@@ -49,8 +49,12 @@ const MenuLinks = component$(() => (
 ));
 
 export const useGuild = routeLoader$(async request => {
-  if (!await getGuildAccess(request)) throw request.error(403, 'You need Administrator permission in this server.');
-  const [metadata, db] = await Promise.all([getGuild(request), tursoDb(request)]);
+  const canManage = await getGuildAccess(request).catch(err => handleDiscordLoadError(request, err));
+  if (!canManage) throw request.error(403, 'You need Administrator permission in this server.');
+  const [metadata, db] = await Promise.all([
+    getGuild(request).catch(err => handleDiscordLoadError(request, err)),
+    tursoDb(request),
+  ]);
   const [settings, setup] = await Promise.all([
     loadGuildSettings(db, metadata.guild.id),
     loadGuildSetup(db, metadata.guild.id),
@@ -60,8 +64,8 @@ export const useGuild = routeLoader$(async request => {
 
 export const useSaveSettings = routeAction$(async (data, request) => {
   const section = typeof data.section === 'string' ? data.section : '';
-  if (!await getGuildAccess(request)) return request.fail(403, { section, message: 'You need Administrator permission to change these settings.' });
   try {
+    if (!await getGuildAccess(request)) return request.fail(403, { section, message: 'You need Administrator permission to change these settings.' });
     const [metadata, db] = await Promise.all([getGuild(request, true), tursoDb(request)]);
     if (isSetupSection(section)) {
       const result = await saveGuildSetup(request, db, metadata, data);
@@ -73,6 +77,7 @@ export const useSaveSettings = routeAction$(async (data, request) => {
   catch (err) {
     if (err instanceof InvalidSettings) return request.fail(400, { section, message: err.message });
     if (err instanceof DiscordBotError) {
+      if (err.status === 401 && err.userAuth) return request.fail(401, { section, message: 'Your Discord session expired. Sign in again.' });
       const message = err.status === 403 ? 'Sova is missing a Discord permission for this action.'
         : err.status === 404 ? 'Discord could not find the selected message, channel, or command.'
           : err.status === 429 ? 'Discord is rate limiting this action. Try again shortly.' : err.message;
