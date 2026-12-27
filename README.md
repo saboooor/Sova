@@ -9,7 +9,7 @@ This is the source code for my public Discord bot, Sova.
 ![Discord Bots](https://top.gg/api/widget/upvotes/848775888673439745.svg)
 ![Discord Bots](https://top.gg/api/widget/upvotes/765287593762881616.svg)
 
-#### Type /help for help
+#### Use `/help` to browse commands or `/help command:voicechat` for usage and options
 I'm not perfect at coding this bot so if you do find any bugs, [contact us here](https://sova.fyi/discord) and we'll fix it ASAP
 
 ## Bulk Message Clear
