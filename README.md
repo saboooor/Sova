@@ -56,7 +56,9 @@ I'm not perfect at coding this bot so if you do find any bugs, [contact us here]
 
 ### Custom commands
 
-In the dashboard’s Custom Commands section, enter a command name, description, and action array. For example, `[{"type":1,"content":"Welcome!","ephemeral":true}]` sends a private reply. Actions run in order.
+In the dashboard’s Custom Commands section, enter a command name, description, and reply. New replies are private by default. Select **Show the reply to everyone in the channel** to make it public.
+
+Choose **Edit actions as JSON** for embeds, delays, channel edits, or role changes. For example, `[{"type":1,"content":"Welcome!","ephemeral":true}]` sends a private reply. Actions run in order.
 
 | Type | Fields |
 | --- | --- |
