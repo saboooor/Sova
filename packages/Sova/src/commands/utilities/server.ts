@@ -66,13 +66,18 @@ export const server: Command<'cached'> = {
       const filter = (i: ButtonInteraction) => i.customId === 'user_info';
       const collector = srvInfoMsg.createMessageComponentCollector<ComponentType.Button>({ filter, time: 60000 });
       collector.on('collect', async (i) => {
-        getUserInfo(owner.user, i, owner);
         collector.stop();
+        try {
+          await i.deferReply();
+          await getUserInfo(owner.user, i, owner);
+        }
+        catch (err) { await error(err, i); }
       });
 
       collector.on('end', async () => {
         ServerInfoContainer.spliceComponents(3, 1);
-        await interaction.editReply({ components: [ServerInfoContainer], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+        await interaction.editReply({ components: [ServerInfoContainer], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } })
+          .catch(err => logger.warn(err));
       });
     }
     catch (err) { error(err, interaction); }

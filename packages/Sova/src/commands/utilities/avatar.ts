@@ -1,42 +1,33 @@
-import { GuildMember, MediaGalleryBuilder, ContainerBuilder, MessageFlags } from 'discord.js';
+import { MediaGalleryBuilder, ContainerBuilder, MessageFlags } from 'discord.js';
 import { Command } from '~/lists/Objects';
 import { UserRound } from '~/dict/emoji';
 import { UserOption } from '~/commonOptions/someone';
+import { getProfileTarget } from '~/util/misc/userinfo';
 
 export const avatar: Command = {
   description: 'Get the avatar of a user',
+  defer: true,
   cmd: cmd => cmd.addUserOption(UserOption),
   async execute(interaction) {
-    try {
-      let member = interaction.options.getMember('user') ?? interaction.member;
-      if (!(member instanceof GuildMember)) member = null;
+    const target = getProfileTarget(interaction);
+    const user = await target.user.fetch();
+    const member = target.member;
+    const serverAvatar = member?.avatarURL({ size: 4096 });
+    const gallery = new MediaGalleryBuilder();
+    if (member && serverAvatar) gallery.addItems(item =>
+      item.setURL(serverAvatar).setDescription(`${member.displayName}'s Server Avatar`),
+    );
+    gallery.addItems(item =>
+      item.setURL(user.displayAvatarURL({ size: 4096 })).setDescription(`${user.username}'s Personal Avatar`),
+    );
 
-      let user = interaction.options.getUser('user') ?? interaction.user;
-      user = await user.fetch();
+    const name = member && member.displayName !== user.username ? `${member.displayName} (${user.username})` : user.username;
+    const panel = new ContainerBuilder()
+      .addTextDisplayComponents(text => text.setContent(`# ${UserRound.getString()} ${name}'s Avatar`))
+      .addSeparatorComponents(separator => separator)
+      .addMediaGalleryComponents(gallery);
+    if (user.accentColor != null) panel.setAccentColor(user.accentColor);
 
-      const memberpfp = member?.avatarURL({ size: 4096 });
-      const userpfp = user.avatarURL({ size: 4096 });
-
-      const Gallery = new MediaGalleryBuilder();
-      if (memberpfp) Gallery.addItems(galleryItem =>
-        galleryItem.setURL(memberpfp!).setDescription(`${member!.displayName}'s Server Avatar`),
-      );
-      Gallery.addItems(galleryItem =>
-        galleryItem.setURL(userpfp!).setDescription(`${user.username}'s Personal Avatar`),
-      );
-
-      const name = `${member?.displayName && member.displayName != user.username ? `${member.displayName} (${member.user.username})` : user.username}`;
-
-      const AvatarContainer = new ContainerBuilder()
-        .addTextDisplayComponents(textDisplay =>
-          textDisplay.setContent(`# ${UserRound.getString()} ${name}'s Avatar`),
-        )
-        .addSeparatorComponents(separator => separator)
-        .addMediaGalleryComponents(Gallery);
-      if (user.accentColor) AvatarContainer.setAccentColor(user.accentColor);
-
-      await interaction.reply({ components: [AvatarContainer], flags: [MessageFlags.IsComponentsV2] });
-    }
-    catch (err) { error(err, interaction); }
+    await interaction.editReply({ components: [panel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
   },
 };
