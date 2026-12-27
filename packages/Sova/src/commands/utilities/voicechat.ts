@@ -17,6 +17,12 @@ export const voicechat: Command<'cached'> = {
       .addStringOption(option => option.setName('name').setDescription('Channel name').setRequired(true).setMaxLength(100))
       .addIntegerOption(option => option.setName('limit').setDescription('Maximum participants').setMinValue(1).setMaxValue(99)))
     .addSubcommand(sub => sub.setName('delete').setDescription('Delete your voice channel'))
+    .addSubcommand(sub => sub.setName('visibility').setDescription('Change the default access to your voice channel')
+      .addStringOption(option => option.setName('mode').setDescription('Choose who can see and join by default').setRequired(true)
+        .addChoices(
+          { name: 'Private by default', value: 'private' },
+          { name: 'Use server permissions', value: 'server' },
+        )))
     .addSubcommand(sub => sub.setName('add-user').setDescription('Give a member access')
       .addUserOption(option => option.setName('user').setDescription('Member to add').setRequired(true)))
     .addSubcommand(sub => sub.setName('remove-user').setDescription('Remove a member’s access')
@@ -60,7 +66,7 @@ export const voicechat: Command<'cached'> = {
           await voice.delete().catch(logger.warn);
           throw err;
         }
-        return `Your voice channel is ready at ${voice}. You can edit it in Discord.`;
+        return `Your voice channel is ready at ${voice}. Use \`/voicechat visibility\` to change default access.`;
       }
 
       if (channel?.type !== ChannelType.GuildVoice) return 'You do not have a personal voice channel.';
@@ -68,6 +74,18 @@ export const voicechat: Command<'cached'> = {
         await channel.delete();
         await db.delete(voiceChats).where(eq(voiceChats.channelId, channel.id));
         return 'Your voice channel was deleted.';
+      }
+
+      if (subcommand === 'visibility') {
+        const mode = options.getString('mode', true);
+        if (mode !== 'private' && mode !== 'server') return 'Choose a valid visibility mode.';
+        // Reset only the two permissions changed by private channel creation.
+        // Inheriting server rules must not grant access explicitly to everyone.
+        const access = mode === 'private' ? false : null;
+        await channel.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: access, Connect: access });
+        return mode === 'private'
+          ? `${channel} is now private by default. Existing role and member exceptions still apply.`
+          : `${channel} now uses server permissions by default. Existing role and member exceptions still apply.`;
       }
 
       const target = options.getMember('user');
