@@ -73,7 +73,7 @@ Two people can work on join and leave messages independently. If someone else sa
 
 When you publish a reaction panel from the dashboard, it also lists `/ticket`. If Sova cannot add the reaction, it tries to add a button to the same message. If Discord cannot confirm either control, check the linked panel before posting another copy.
 
-When Sova cannot add reactions to a new ticket or a close or reopen message, it tries to add buttons to that same message. If posting the controls fails, the registered ticket stays available. Check that your description appeared before posting it again. Use `/close` to close the ticket. Staff can use `/open` to reopen it or `/deleteticket` to delete a closed ticket.
+When Sova cannot add reactions to a new ticket or a close or reopen message, it tries to add buttons to that same message. If posting the controls fails, the registered ticket stays available. Check that your description appeared before posting it again. Use `/close` to close the ticket. Staff can use `/open` to reopen it or `/delete` to delete a closed ticket.
 
 The daily inactivity check waits for 24 hours without messages. It skips occupied voice channels and tickets where Sova cannot read the history. A reply received while the check is waiting keeps the ticket open.
 

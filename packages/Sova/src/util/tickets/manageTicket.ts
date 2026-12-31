@@ -177,7 +177,7 @@ function queueTicketChange(
         textChannel(guild, delivery?.Tickets?.logChannelId)?.send({ embeds: [embed] }),
         ...ticket.users.map(async id => (await guild.client.users.fetch(id)).send({ embeds: [embed] })),
       ]);
-      return panel ? 'Ticket closed.' : 'Ticket closed. The controls are unavailable. Staff can use /open or /deleteticket.';
+      return panel ? 'Ticket closed.' : 'Ticket closed. The controls are unavailable. Staff can use /open to reopen this ticket or /delete to delete it.';
     }
 
     const voice = ticket.voiceId ? await fetchTicketChannel(guild, ticket.voiceId) : null;

@@ -150,7 +150,12 @@ test('failed controls do not hide a completed close, its notifications, or a reo
   const { member, state, record, manage } = await fixture('close-reopen', 'buttons');
   await openTicket(member);
   state.rejectSend = true;
-  assert.match(await manage('close'), /closed.*controls/i);
+  const closed = await manage('close');
+  assert.match(closed, /closed.*controls/i);
+  const { default: commands } = await import('../src/lists/cmds');
+  const recovery = [...closed.matchAll(/\/([\w-]+)/g)].map(match => match[1]!);
+  assert.deepEqual(recovery, ['open', 'delete']);
+  for (const name of recovery) assert.equal(commands.get(name)?.category, 'tickets', `Unknown ticket command /${name}`);
   assert.equal((await record())?.closed, 1);
   assert.equal(state.logs.length, 1);
   assert.equal(state.dms.length, 1);
