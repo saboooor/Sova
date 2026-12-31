@@ -1,95 +1,76 @@
-import { ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder, ButtonBuilder, ButtonStyle, ComponentType, ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, DiscordjsError, DiscordjsErrorCodes,
+  MessageFlags, StringSelectMenuBuilder,
+} from 'discord.js';
 import action from '~/util/fun/action';
-import actions from '~/dict/actions.json';
+import type actions from '~/dict/actions.json';
 import { X } from '~/dict/emoji';
-import { ContextMenuCommand } from '~/lists/Objects';
+import type { ContextMenuCommand } from '~/lists/Objects';
+
+const options: Record<keyof typeof actions, [string, string]> = {
+  awooga: ['AWOOGA at', '👀'],
+  bite: ['Bite', '👅'],
+  bonk: ['Bonk', '🔨'],
+  giggle: ['Giggle at', '🤭'],
+  hug: ['Hug', '🤗'],
+  kill: ['Kill', '🔪'],
+  kiss: ['Kiss', '😘'],
+  lick: ['Lick', '👅'],
+  mad: ['Be mad at', '😡'],
+  nuzzle: ['Nuzzle', '🤗'],
+  stare: ['Stare at', '😐'],
+};
+const names = Object.keys(options) as (keyof typeof options)[];
 
 export const context: ContextMenuCommand<'User'> = {
   name: 'Do action on user',
   type: 'User',
   async execute(interaction, _, member) {
-    try {
-      const row = new ActionRowBuilder<StringSelectMenuBuilder>()
-        .addComponents([
-          new StringSelectMenuBuilder()
-            .setCustomId('action')
-            .setPlaceholder('Select an action!')
-            .addOptions([
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`AWOOGA at ${member.displayName}`)
-                .setEmoji({ name: '👀' })
-                .setValue('action_awooga'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Bite ${member.displayName}`)
-                .setEmoji({ name: '👅' })
-                .setValue('action_bite'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Bonk ${member.displayName}`)
-                .setEmoji({ name: '🔨' })
-                .setValue('action_bonk'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Giggle at ${member.displayName}`)
-                .setEmoji({ name: '🤭' })
-                .setValue('action_giggle'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Hug ${member.displayName}`)
-                .setEmoji({ name: '🤗' })
-                .setValue('action_hug'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Kill ${member.displayName}`)
-                .setEmoji({ name: '🔪' })
-                .setValue('action_kill'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Kiss ${member.displayName}`)
-                .setEmoji({ name: '😘' })
-                .setValue('action_kiss'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Lick ${member.displayName}`)
-                .setEmoji({ name: '👅' })
-                .setValue('action_lick'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Be mad at ${member.displayName}`)
-                .setEmoji({ name: '😡' })
-                .setValue('action_mad'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Nuzzle ${member.displayName}`)
-                .setEmoji({ name: '🤗' })
-                .setValue('action_nuzzle'),
-              new StringSelectMenuOptionBuilder()
-                .setLabel(`Stare at ${member.displayName}`)
-                .setEmoji({ name: '😐' })
-                .setValue('action_stare'),
-            ]),
-        ]);
-      const nvm = new ActionRowBuilder<ButtonBuilder>()
-        .addComponents([
-          new ButtonBuilder()
-            .setCustomId('cancel')
-            .setEmoji({ id: X.id })
-            .setLabel('Cancel')
-            .setStyle(ButtonStyle.Danger),
-        ]);
-
-      const selectmsg = await interaction.reply({ content: `**Please select an action to do on ${member.displayName}**`, components: [row, nvm] });
-
-      const filter = (i: ButtonInteraction | StringSelectMenuInteraction) => i.customId == 'action' || i.customId == 'cancel';
-      const collectorButton = selectmsg.createMessageComponentCollector<ComponentType.Button>({ filter, time: 120000 });
-      const collectorSelect = selectmsg.createMessageComponentCollector<ComponentType.StringSelect>({ filter, time: 120000 });
-      collectorButton.on('collect', async btnint => {
-        if (btnint.customId == 'cancel') {
-          btnint.message.delete();
-          collectorSelect.stop();
-          collectorButton.stop();
-          return;
-        }
-      });
-      collectorSelect.on('collect', async selint => {
-        const actionName = selint.values[0]?.split('_')[1];
-        action(selint, actionName as keyof typeof actions, member.id);
-        collectorSelect.stop();
-        collectorButton.stop();
-      });
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId('action')
+      .setPlaceholder('Select an action')
+      .addOptions(names.map(name => {
+        const [label, emoji] = options[name];
+        return { label: `${label} ${member.displayName}`, emoji: { name: emoji }, value: `action_${name}` };
+      }));
+    const cancel = new ButtonBuilder()
+      .setCustomId('cancel').setEmoji({ id: X.id }).setLabel('Cancel').setStyle(ButtonStyle.Danger);
+    const response = await interaction.reply({
+      content: `Choose an action for **${member.displayName}**. The result will be posted in this channel.`,
+      components: [
+        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
+        new ActionRowBuilder<ButtonBuilder>().addComponents(cancel),
+      ],
+      flags: MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] },
+      withResponse: true,
+    });
+    const message = response.resource?.message ?? await interaction.fetchReply();
+    // One choice consumes this specific prompt, including simultaneous Cancel and select clicks.
+    const choice = await message.awaitMessageComponent<ComponentType.Button | ComponentType.StringSelect>({
+      filter: input => input.user.id === interaction.user.id
+        && (input.isButton() ? input.customId === 'cancel' : input.isStringSelectMenu() && input.customId === 'action'),
+      time: 120_000,
+    }).catch(err => {
+      if (err instanceof DiscordjsError && err.code === DiscordjsErrorCodes.InteractionCollectorError) return;
+      throw err;
+    });
+    if (!choice) {
+      await interaction.editReply({ content: 'This menu expired. Open the action menu again to choose an action.', components: [] });
+      return;
     }
-    catch (err) { error(err, interaction); }
+    if (choice.isButton()) {
+      await choice.update({ content: 'Action cancelled.', components: [] });
+      return;
+    }
+    const name = names.find(key => `action_${key}` === choice.values[0]);
+    if (!name) {
+      await choice.update({ content: 'That action is unavailable. Open the action menu again.', components: [] });
+      return;
+    }
+
+    try { await action(choice, name, member); }
+    catch (err) { await error(err, choice); }
+    finally { await interaction.deleteReply().catch(err => logger.warn(err)); }
   },
 };

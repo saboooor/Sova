@@ -37,7 +37,8 @@ I'm not perfect at coding this bot so if you do find any bugs, [contact us here]
 - mad
 - nuzzle
 - stare
-- Has support for user right click menus!
+
+Right-click a member and choose **Do action on user** to open a private picker. Choosing an action posts the result in the channel. Cancel or let the picker expire after two minutes to leave the channel unchanged.
 
 ## Utility
 - userinfo

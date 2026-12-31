@@ -1,4 +1,4 @@
-import { Command } from '~/lists/Objects';
+import type { Command } from '~/lists/Objects';
 import action from '~/util/fun/action';
 import actions from '~/dict/actions.json';
 import { SomeoneOption } from '~/commonOptions/someone';
@@ -8,13 +8,10 @@ export const act: Command = {
   description: '{NAME}!',
   cmd: cmd => cmd.addStringOption(SomeoneOption),
   async execute(interaction) {
-    try {
-      action(
-        interaction,
-        interaction.commandName as keyof typeof actions,
-        interaction.options.getString('someone') ?? undefined,
-      );
-    }
-    catch (err) { error(err, interaction); }
+    await action(
+      interaction,
+      interaction.commandName as keyof typeof actions,
+      interaction.options.getString('someone') ?? undefined,
+    );
   },
 };
