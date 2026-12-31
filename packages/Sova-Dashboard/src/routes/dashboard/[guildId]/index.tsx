@@ -108,7 +108,7 @@ export default component$(() => {
   const ticket = settings?.Tickets;
 
   return (
-    <section class="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-4 mx-auto max-w-7xl min-h-svh">
+    <section class="grid grid-cols-1 gap-2 lg:grid-cols-[20rem_minmax(0,1fr)] mx-auto max-w-7xl min-h-svh">
       <MobileMenu><MenuLinks /></MobileMenu>
       <Menu>
         <MenuCategory>
@@ -119,7 +119,7 @@ export default component$(() => {
           <MenuLinks />
         </MenuCategory>
       </Menu>
-      <div class="sm:col-span-2 lg:col-span-3 wrap-anywhere pt-35 sm:pt-25 pr-4 sm:pr-6 pl-2 sm:pl-3 flex flex-col gap-5">
+      <div class="wrap-anywhere pt-35 lg:pt-25 *:scroll-mt-35 lg:*:scroll-mt-24 pr-4 sm:pr-6 pl-2 sm:pl-3 flex flex-col gap-5">
         <div
           class="lum-card relative lum-bg-transparent"
         >
@@ -182,7 +182,7 @@ export default component$(() => {
           </div>
         </div>
 
-        <section id="general" class="scroll-mt-24 flex flex-col gap-4">
+        <section id="general" class="flex flex-col gap-4">
           <h2 class="font-semibold tracking-tighter text-xl sm:text-2xl">General</h2>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {(['join', 'leave'] as const).map(event => {
@@ -230,7 +230,7 @@ export default component$(() => {
           </div>
         </section>
 
-        <section id="voice-chats" class="lum-card gap-4 scroll-mt-24">
+        <section id="voice-chats" class="lum-card gap-4">
           <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Mic size={24} /> Personal Voice Channels</h2>
           <GuildSettingsForm action={action} section="voicechats">
             <SettingsSelect label="Category" name="category" options={categories} current={settings?.VoiceChats?.categoryId} empty="No category" />
@@ -238,7 +238,7 @@ export default component$(() => {
           </GuildSettingsForm>
         </section>
 
-        <section id="tickets" class="lum-card gap-4 scroll-mt-24">
+        <section id="tickets" class="lum-card gap-4">
           <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Ticket size={24} /> Tickets</h2>
           <GuildSettingsForm action={action} section="tickets">
             <input type="hidden" name="ticketRevision" value={JSON.stringify(ticket ?? null)} />
@@ -269,7 +269,7 @@ export default component$(() => {
           </div>
         </section>
 
-        <section id="audit-logs" class="lum-card gap-4 scroll-mt-24">
+        <section id="audit-logs" class="lum-card gap-4">
           <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Logs size={24} /> Audit Logs</h2>
           <GuildSettingsForm action={action} section="audit">
             <SettingsSelect label="Default destination for all events" name="all" options={textChannels} current={settings?.AuditLogs?.all} empty="Disabled" />

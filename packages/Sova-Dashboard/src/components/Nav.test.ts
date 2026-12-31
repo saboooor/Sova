@@ -40,9 +40,19 @@ async function mobileLinks(signedIn: boolean) {
       { waitUntil() {}, passThroughOnException() {} },
     );
     assert.equal(response.status, 200);
-    const mobile = (await response.text()).match(/<div[^>]*q:slot="mobile"[^>]*>([\s\S]*?)<\/div>/)?.[1];
-    assert.ok(mobile);
-    return [...mobile.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)].map(([tag, href]) => {
+    const html = await response.text();
+    const trigger = html.match(/<button\b[^>]*aria-label="Navigation Menu"[^>]*>/)?.[0];
+    assert.ok(trigger);
+    assert.match(trigger, /aria-expanded="false"/);
+    const panelId = trigger.match(/aria-controls="([^"]+)"/)?.[1];
+    assert.ok(panelId);
+    // The mobile slot is a permanent bottom bar. Keep the links inside the controlled panel,
+    // after its trigger so Tab from the open button reaches the first link.
+    assert.ok(html.indexOf(trigger) < html.indexOf(`id="${panelId}"`));
+    const panel = html.split(`id="${panelId}"`)[1]?.split('</div>')[0];
+    assert.ok(panel);
+    assert.match(panel, /^[^>]*\binert\b/);
+    return [...panel.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)].map(([tag, href]) => {
       assert.doesNotMatch(tag, /\bhidden\b/);
       return href;
     });

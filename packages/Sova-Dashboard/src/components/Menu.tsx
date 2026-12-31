@@ -2,13 +2,13 @@ import { component$, Slot } from '@qwik.dev/core';
 
 export default component$(() => {
   return (
-    <aside class="hidden sm:flex flex-col sticky max-h-180 top-0 pt-35 sm:pt-25 pl-4 sm:pl-6 pr-2 sm:pr-3" aria-label="Sidebar">
+    <nav aria-label="Server settings" class="hidden lg:flex flex-col sticky self-start top-25 mt-25 max-h-[calc(100dvh-7rem)] overflow-y-auto pl-6 pr-3">
       <div class={{
         'motion-safe:transition-all lum-card lum-bg-gray-900/50 gap-2 p-6 font-futura': true,
       }}>
         <Slot />
       </div>
-    </aside>
+    </nav>
   );
 });
 
@@ -27,8 +27,8 @@ export const MenuCategory = component$(() => {
 
 export const MobileMenu = component$(() => {
   return (
-    <div class="sm:hidden fixed top-18 z-10 w-[calc(100vw-2rem)] mx-4 lum-card flex-row gap-1 *:lum-btn *:rounded-lum-1 p-1 overflow-auto font-futura backdrop-blur-md">
+    <nav aria-label="Server settings" class="lg:hidden fixed top-18 z-10 inset-x-4 lum-card flex-row gap-1 *:lum-btn *:rounded-lum-1 p-1 overflow-x-auto font-futura backdrop-blur-md">
       <Slot />
-    </div>
+    </nav>
   );
 });

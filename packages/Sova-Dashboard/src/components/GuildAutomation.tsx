@@ -40,7 +40,7 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
 
   return (
     <>
-      <section id="custom-commands" class="lum-card gap-4 scroll-mt-24">
+      <section id="custom-commands" class="lum-card gap-4">
         <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Terminal size={24} /> Custom Commands</h2>
         {setup.customCommands.length > 0 && (
           <ul class="divide-y divide-gray-700">
@@ -78,7 +78,7 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
         </GuildSettingsForm>
       </section>
 
-      <section id="reaction-roles" class="lum-card gap-4 scroll-mt-24">
+      <section id="reaction-roles" class="lum-card gap-4">
         <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><MessagesSquare size={24} /> Reaction Roles</h2>
         {setup.reactionRoles.length > 0 && (
           <ul class="divide-y divide-gray-700">
@@ -129,7 +129,7 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
         </GuildSettingsForm>
       </section>
 
-      <section id="auto-reactions" class="lum-card gap-4 scroll-mt-24">
+      <section id="auto-reactions" class="lum-card gap-4">
         <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Smile size={24} /> Automatic Reactions</h2>
         {!!autoReactions?.length && (
           <ul class="divide-y divide-gray-700">
