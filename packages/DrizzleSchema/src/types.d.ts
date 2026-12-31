@@ -1,10 +1,11 @@
 import { APIMessageTopLevelComponent } from 'discord-api-types/v10';
 
+type MemberMessageTemplate = { components: APIMessageTopLevelComponent[] };
+
 export type LeaveJoinMessage = {
   channelId?: string;
-  message?: {
-    components: APIMessageTopLevelComponent[];
-  } | false;
+  message?: MemberMessageTemplate | false;
+  draft?: MemberMessageTemplate;
 };
 export type LeaveJoinMessageSetting = {
   leave: LeaveJoinMessage;
@@ -19,6 +20,7 @@ export type TicketSettings = {
   mention?: 'here' | 'everyone' | string;
   numbered?: boolean;
   autoClose?: boolean;
+  transcriptUploads?: boolean;
 };
 
 export type AuditSettings = Partial<Record<string, string>>;

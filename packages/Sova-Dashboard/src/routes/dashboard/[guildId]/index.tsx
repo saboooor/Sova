@@ -25,7 +25,8 @@ import { getGuild, handleDiscordLoadError } from '~/utils/discord';
 import { tursoDb } from '~/utils/drizzle';
 import { getGuildAccess } from '~/utils/guildAccess';
 import { isSetupSection, loadGuildSetup, saveGuildSetup } from '~/utils/guildSetup';
-import { auditGroups, InvalidSettings, loadGuildSettings, saveGuildSettings } from '~/utils/guildSettings';
+import { auditGroups } from '~/utils/auditGroups';
+import { InvalidSettings, loadGuildSettings, messageRevision, saveGuildSettings } from '~/utils/guildSettings';
 
 const sections = [
   { id: 'general', label: 'General', icon: Settings },
@@ -59,7 +60,9 @@ export const useGuild = routeLoader$(async request => {
     loadGuildSettings(db, metadata.guild.id),
     loadGuildSetup(db, metadata.guild.id),
   ]);
-  return { ...metadata, settings: settings ?? null, setup };
+  const messages = settings?.LeaveJoinMessage;
+  const [join, leave] = await Promise.all([messageRevision(messages?.join), messageRevision(messages?.leave)]);
+  return { ...metadata, settings: settings ?? null, setup, messageRevisions: { join, leave } };
 });
 
 export const useSaveSettings = routeAction$(async (data, request) => {
@@ -71,8 +74,8 @@ export const useSaveSettings = routeAction$(async (data, request) => {
       const result = await saveGuildSetup(request, db, metadata, data);
       return { section, ...result, failed: false };
     }
-    await saveGuildSettings(db, metadata, data);
-    return { section, message: 'Settings saved.', failed: false };
+    const revision = await saveGuildSettings(db, metadata, data);
+    return { section, message: 'Settings saved.', failed: false, revision };
   }
   catch (err) {
     if (err instanceof InvalidSettings) return request.fail(400, { section, message: err.message });
@@ -89,11 +92,13 @@ export const useSaveSettings = routeAction$(async (data, request) => {
 });
 
 export default component$(() => {
-  const { guild, channels, roles, settings, setup } = useGuild().value;
+  const { guild, channels, roles, settings, setup, messageRevisions } = useGuild().value;
   const action = useSaveSettings();
   const modalRef = useSignal<HTMLDialogElement>();
   const editingMessage = useSignal<'join' | 'leave'>('join');
-  const draft = useStore<{ components: APIMessageTopLevelComponent[] }>({ components: [] });
+  const draft = useStore<{ components: APIMessageTopLevelComponent[]; editor: number; revision: string }>({
+    components: [], editor: 0, revision: '',
+  });
   const selectedMessage = settings?.LeaveJoinMessage?.[editingMessage.value];
   const textChannels = channels
     .filter(item => item.type === ChannelType.GuildText || item.type === ChannelType.GuildAnnouncement)
@@ -103,7 +108,7 @@ export default component$(() => {
   const ticket = settings?.Tickets;
 
   return (
-    <section class="grid gap-2 sm:grid-cols-3 lg:grid-cols-4 mx-auto max-w-7xl min-h-svh">
+    <section class="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-4 mx-auto max-w-7xl min-h-svh">
       <MobileMenu><MenuLinks /></MobileMenu>
       <Menu>
         <MenuCategory>
@@ -114,7 +119,7 @@ export default component$(() => {
           <MenuLinks />
         </MenuCategory>
       </Menu>
-      <div class="sm:col-span-2 lg:col-span-3 pt-35 sm:pt-25 pr-4 sm:pr-6 pl-2 sm:pl-3 flex flex-col gap-5">
+      <div class="sm:col-span-2 lg:col-span-3 wrap-anywhere pt-35 sm:pt-25 pr-4 sm:pr-6 pl-2 sm:pl-3 flex flex-col gap-5">
         <div
           class="lum-card relative lum-bg-transparent"
         >
@@ -127,7 +132,7 @@ export default component$(() => {
           <div class="absolute inset-0 -z-10 backdrop-blur-lg lum-grad-bg-gray-950/80 rounded-lum"/>
 
           <div class="flex flex-row items-center gap-6">
-            <div class="lum-bg-white/0 rounded-lum-4">
+            <div class="lum-bg-white/0 rounded-lum-4 shrink-0">
               <img src={guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}` : 'https://cdn.discordapp.com/embed/avatars/0.png'}
                 alt={guild.name} class="rounded-lum-4"
                 width={64} height={64}/>
@@ -179,7 +184,7 @@ export default component$(() => {
 
         <section id="general" class="scroll-mt-24 flex flex-col gap-4">
           <h2 class="font-semibold tracking-tighter text-xl sm:text-2xl">General</h2>
-          <div class="grid sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {(['join', 'leave'] as const).map(event => {
               const Icon = event === 'join' ? DoorOpen : DoorClosed;
               return (
@@ -188,9 +193,13 @@ export default component$(() => {
                     <Icon size={22} />
                     {event === 'join' ? 'Join Message' : 'Leave Message'}
                   </h3>
-                  <button type="button" class="lum-btn rounded-lum-2" onClick$={() => {
-                    const message = settings?.LeaveJoinMessage?.[event]?.message;
+                  <button type="button" class="lum-btn rounded-lum-2 whitespace-normal" onClick$={() => {
+                    const saved = settings?.LeaveJoinMessage?.[event];
+                    const message = saved?.message || saved?.draft;
                     editingMessage.value = event;
+                    // Reopening the same editor must also discard unsaved form controls.
+                    draft.editor++;
+                    draft.revision = messageRevisions[event];
                     draft.components = message ? JSON.parse(JSON.stringify(message.components)) : [];
                     modalRef.value?.showModal();
                   }}>
@@ -232,16 +241,25 @@ export default component$(() => {
         <section id="tickets" class="lum-card gap-4 scroll-mt-24">
           <h2 class="flex items-center gap-2 font-semibold tracking-tighter text-xl sm:text-2xl"><Ticket size={24} /> Tickets</h2>
           <GuildSettingsForm action={action} section="tickets">
+            <input type="hidden" name="ticketRevision" value={JSON.stringify(ticket ?? null)} />
             <SettingsToggle label="Allow members to open tickets" name="enabled" checked={ticket?.enabled !== false} />
             <div class="grid sm:grid-cols-2 gap-4">
               <SettingsSelect label="Ticket panel controls" name="mode" current={ticket?.mode ?? 'buttons'} options={[{ id: 'buttons', name: 'Buttons' }, { id: 'reactions', name: 'Reactions' }]} />
               <SettingsSelect label="Category" name="category" current={ticket?.categoryId} options={categories} empty="No category" />
               <SettingsSelect label="Staff access role" name="staff" current={ticket?.roleId} options={guildRoles} empty="Administrators only" />
-              <SettingsSelect label="Transcript channel" name="transcripts" current={ticket?.logChannelId} options={textChannels} empty="No transcript channel" />
+              <SettingsSelect label="Ticket closure log" name="transcripts" current={ticket?.logChannelId} options={textChannels} empty="No staff log channel" />
               <SettingsSelect label="Mention when a ticket opens" name="ping" current={ticket?.mention} options={[{ id: 'here', name: '@here' }, { id: 'everyone', name: '@everyone' }, ...guildRoles]} empty="No mention" />
             </div>
+            <div class="flex flex-col gap-1">
+              <SettingsToggle label="Upload ticket transcripts when tickets close" name="transcriptUploads"
+                checked={ticket?.transcriptUploads === undefined || ticket.transcriptUploads === true} />
+              <p class="text-sm text-lum-text-secondary">
+                Sova sends ticket messages and attachment links to transcript.luminescent.dev and shares a link with participants and staff.
+                This also applies to open tickets, even without a staff log channel. Turning it off keeps closure notices and leaves previous uploads unchanged.
+              </p>
+            </div>
             <SettingsToggle label="Number ticket channels instead of using usernames" name="numbered" checked={ticket?.numbered !== false} />
-            <SettingsToggle label="Close tickets after 24 hours of inactivity at the daily check" name="autoClose" checked={ticket?.autoClose} />
+            <SettingsToggle label="Close tickets at the daily check after 24 hours without messages, unless someone is in the ticket voice channel" name="autoClose" checked={ticket?.autoClose} />
           </GuildSettingsForm>
           <div class="border-t border-gray-700 pt-4 flex flex-col gap-3">
             <h3 class="font-semibold text-lg">Publish a Ticket Panel</h3>
@@ -271,17 +289,23 @@ export default component$(() => {
           channels={textChannels} roles={guildRoles.filter(role => !role.managed)} />
       </div>
 
-      <dialog ref={modalRef} class="m-auto hidden open:flex flex-col max-w-[min(95vw,70rem)] max-h-[90vh] overflow-auto text-lum-text lum-card lum-bg-gray-950/95 backdrop-blur-xl">
+      <dialog ref={modalRef} aria-labelledby="message-builder-title" class="m-auto hidden open:flex flex-col w-full max-w-[min(95vw,70rem)] max-h-[90vh] overflow-auto text-lum-text lum-card p-3 sm:p-7 lum-bg-gray-950/95 backdrop-blur-xl">
         <div class="flex items-center gap-3">
           <Puzzle size={28} />
-          <h2 class="font-semibold tracking-tighter text-xl sm:text-2xl">{editingMessage.value === 'join' ? 'Join' : 'Leave'} Message</h2>
+          <h2 id="message-builder-title" class="font-semibold tracking-tighter text-xl sm:text-2xl">{editingMessage.value === 'join' ? 'Join' : 'Leave'} Message</h2>
           <button type="button" aria-label="Close message builder" class="lum-btn lum-bg-transparent ml-auto" onClick$={() => modalRef.value?.close()}><X size={20} /></button>
         </div>
-        <MessageBuilder components={draft.components} />
-        <GuildSettingsForm key={editingMessage.value} action={action} section={editingMessage.value}>
+        <MessageBuilder key={draft.editor} components={draft.components} />
+        <GuildSettingsForm key={draft.editor} action={action} section={editingMessage.value}
+          onSubmitCompleted$={({ detail }) => {
+            // A failed save also refreshes the loader. Never pair that newer revision with this older draft.
+            if (detail.value?.section === editingMessage.value && detail.value.revision) draft.revision = detail.value.revision;
+          }}>
+          <input type="hidden" name="messageRevision" value={draft.revision} />
           <input type="hidden" name="components" value={JSON.stringify(draft.components)} />
           <SettingsSelect label="Destination" name="channel" options={textChannels} current={selectedMessage?.channelId} empty="Discord system channel" />
           <SettingsToggle label="Send this message" name="enabled" checked={!!selectedMessage?.message} />
+          <p class="text-sm text-lum-text-secondary">Saving with sending off keeps a draft. Remove all components and save with sending off to clear it.</p>
           <p class="text-sm text-lum-text-secondary">Use {'{USER MENTION}'} or {'{USER TAG}'} to include the member in the message.</p>
         </GuildSettingsForm>
       </dialog>

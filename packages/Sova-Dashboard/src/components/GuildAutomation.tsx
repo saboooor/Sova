@@ -6,6 +6,7 @@ import Terminal from 'lucide-icons-qwik/icons/Terminal';
 import type { useSaveSettings } from '~/routes/dashboard/[guildId]';
 import type { loadGuildSetup } from '~/utils/guildSetup';
 import type { loadGuildSettings } from '~/utils/guildSettings';
+import { formatActions } from '~/utils/replyEditor';
 import CommandActions from './CommandActions';
 import GuildSettingsForm, { SettingsSelect, SettingsToggle } from './GuildSettingsForm';
 
@@ -53,14 +54,16 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
                   <button type="button" class="lum-btn lum-bg-transparent rounded-lum-2" onClick$={() => { editingCommand.value = entry.name; }}>Edit</button>
                   <RemoveRule action={action} section="custom-commands" label={`Remove /${entry.name}`}>
                     <input type="hidden" name="name" value={entry.name} />
+                    <input type="hidden" name="revision" value={entry.revision} />
                   </RemoveRule>
                 </div>
               </li>
             ))}
           </ul>
         )}
-        <GuildSettingsForm key={command?.name ?? 'new-command'} action={action} section="custom-commands" submitLabel={command ? 'Save command' : 'Create command'}>
-          <div class="grid sm:grid-cols-2 gap-4">
+        <GuildSettingsForm key={command?.revision ?? 'new-command'} action={action} section="custom-commands" submitLabel={command ? 'Save command' : 'Create command'}>
+          {command && <input type="hidden" name="revision" value={command.revision} />}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label class="flex flex-col gap-1">
               <span>Command name</span>
               <input name="name" class="lum-input rounded-lum-2" required maxLength={32} pattern="[a-zA-Z0-9_\-]+" readOnly={!!command} value={command?.name ?? ''} />
@@ -70,7 +73,7 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
               <input name="description" class="lum-input rounded-lum-2" required maxLength={100} value={command?.description ?? ''} />
             </label>
           </div>
-          <CommandActions key={command?.name ?? ''} initial={command ? JSON.stringify(command.actions, null, 2) : ''} />
+          <CommandActions key={command?.revision ?? ''} initial={command ? formatActions(command.actions) : ''} />
           {command && <button type="button" class="lum-btn lum-bg-transparent rounded-lum-2 self-start" onClick$={() => { editingCommand.value = undefined; }}>New command</button>}
         </GuildSettingsForm>
       </section>
@@ -83,8 +86,8 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
               const id = `${entry.messageId}:${entry.emoji}`;
               return (
                 <li key={id} class="flex flex-wrap justify-between gap-2 py-2">
-                  <div>
-                    <p class="font-medium break-words">{entry.emoji} → {roles.find(role => role.id === entry.roleId)?.name ?? 'Unavailable role'}</p>
+                  <div class="min-w-0">
+                    <p class="font-medium">{entry.emoji} → {roles.find(role => role.id === entry.roleId)?.name ?? 'Unavailable role'}</p>
                     <a class="text-sm underline text-lum-text-secondary" href={`https://discord.com/channels/${entry.guildId}/${entry.channelId}/${entry.messageId}`} target="_blank" rel="noopener noreferrer">
                       {channels.find(channel => channel.id === entry.channelId)?.name ?? 'Open message'}
                     </a>
@@ -104,7 +107,7 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
         )}
         <GuildSettingsForm key={editingReaction.value ?? 'new-reaction'} action={action} section="reaction-roles" submitLabel={reaction ? 'Save reaction role' : 'Add reaction role'}>
           {reaction && <input type="hidden" name="channel" value={reaction.channelId} />}
-          <div class="grid sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {reaction ? (
               <p>Channel <strong>{channels.find(channel => channel.id === reaction.channelId)?.name ?? 'Unavailable'}</strong></p>
             ) : (
@@ -148,7 +151,7 @@ export default component$(({ setup, autoReactions, action, channels, roles }: {
         )}
         <GuildSettingsForm key={automatic?.pattern ?? 'new-auto-reaction'} action={action} section="auto-reactions" submitLabel={automatic ? 'Save rule' : 'Add rule'}>
           {automatic && <input type="hidden" name="previousPattern" value={automatic.pattern} />}
-          <div class="grid sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label class="flex flex-col gap-1">
               <span>Regular expression</span>
               <input name="pattern" class="lum-input rounded-lum-2 font-mono" required maxLength={150} value={automatic?.pattern ?? ''} />

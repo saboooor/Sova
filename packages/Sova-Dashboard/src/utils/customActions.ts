@@ -15,11 +15,14 @@ export function parseCustomActions(json: string): CustomAction[] {
     switch (action.type) {
     case 1:
       if ((action.content !== undefined && (typeof action.content !== 'string' || action.content.length > 2000))
-        || (!action.content && !action.embeds?.length)
+        || (!action.content?.trim() && !action.embeds?.length)
         || (action.ephemeral !== undefined && typeof action.ephemeral !== 'boolean')
         || (action.channelId !== undefined && action.channelId !== 'sameChannel' && (typeof action.channelId !== 'string' || !snowflake.test(action.channelId)))
         || (action.embeds !== undefined && (!Array.isArray(action.embeds) || action.embeds.length > 10))) {
         throw new Error('Invalid message action.');
+      }
+      if (action.ephemeral && action.channelId) {
+        throw new Error('Private replies cannot target a channel. Remove channelId to reply privately.');
       }
       if (action.embeds !== undefined) {
         const size = action.embeds.reduce((sum: number, embed: APIEmbed) => sum + embedLength(embed), 0);

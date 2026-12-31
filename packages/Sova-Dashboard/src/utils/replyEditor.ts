@@ -1,5 +1,13 @@
+export const actionJSONLimit = 6000;
+
+// A compact action list that fit when saved must still fit when reopened.
+export function formatActions(actions: unknown[]) {
+  const pretty = JSON.stringify(actions, null, 2);
+  return pretty.length <= actionJSONLimit ? pretty : JSON.stringify(actions);
+}
+
 export function replyJSON(content: string, isPublic: boolean) {
-  return JSON.stringify([{ type: 1, content, ephemeral: !isPublic }], null, 2);
+  return formatActions([{ type: 1, content, ephemeral: !isPublic }]);
 }
 
 // Only offer the simple editor when switching back will preserve every action and field.

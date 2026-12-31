@@ -16,6 +16,15 @@ export default async (_client: Client, interaction: Interaction) => {
       return;
     }
 
+    // Previously saved commands can request a private channel post. Check all actions before any side effects.
+    if (command.actions.some(action => action.type === 1 && action.ephemeral && action.channelId)) {
+      await interaction.reply({
+        content: 'This command tries to send a private reply to a channel. Ask a server manager to update it.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
     const firstReply = command.actions.find(action => action.type === 1 && !action.channelId);
     await interaction.deferReply({ flags: firstReply?.type === 1 && !firstReply.ephemeral ? undefined : MessageFlags.Ephemeral });
     let replied = false;

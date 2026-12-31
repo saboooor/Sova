@@ -41,7 +41,7 @@ async function finish(id: string, reason: string | null, mode = 'buttons', actor
     client: { user: { id: 'bot' }, users: { fetch: async () => ({ send: async (payload: unknown) => dms.push(JSON.stringify(payload)) }) } },
   };
   const channel = {
-    id, name: 'ticket-1', type: ChannelType.GuildText, isThread: () => false,
+    id, guildId: id, name: 'ticket-1', type: ChannelType.GuildText, isThread: () => false,
     permissionOverwrites: { cache: new Map() }, messages: { fetch: async () => new Collection() },
     async edit({ name }: { name: string }) { this.name = name; },
     async send(payload: unknown) { panels.push(JSON.stringify(payload)); return { react: async () => {} }; },

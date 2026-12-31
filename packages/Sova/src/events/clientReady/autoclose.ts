@@ -6,21 +6,28 @@ import { getGuildSettings } from '~/util/guild/settings';
 import manageTicket from '~/util/tickets/manageTicket';
 
 export default function autoCloseTickets(client: Client<true>) {
-  schedule('0 0 * * *', async () => {
-    const open = await db.query.tickets.findMany({ where: eq(tickets.closed, false) });
-    for (const ticket of open) {
-      const guild = client.guilds.cache.get(ticket.guildId);
-      const channel = guild?.channels.cache.get(ticket.channelId);
-      const bot = guild?.members.me;
-      if (!guild?.available || !channel?.isTextBased() || !bot) continue;
-      try {
-        const config = (await getGuildSettings(guild.id, { fresh: true }))?.Tickets;
-        if (!config?.autoClose) continue;
-        const recent = (await channel.messages.fetch({ limit: 1 })).first();
-        if ((recent?.createdTimestamp ?? channel.createdTimestamp ?? Date.now()) > Date.now() - 86_400_000) continue;
-        await manageTicket(bot, channel, 'close', undefined, 'No activity for at least 24 hours.');
+  schedule('0 0 * * *', () => closeInactiveTickets(client), { noOverlap: true });
+}
+
+export async function closeInactiveTickets(client: Client<true>) {
+  const open = await db.query.tickets.findMany({
+    columns: { guildId: true, channelId: true, openerId: true },
+    where: eq(tickets.closed, false),
+  });
+  const enabled = new Map<string, boolean>();
+  for (const ticket of open) {
+    const guild = client.guilds.cache.get(ticket.guildId);
+    const channel = guild?.channels.cache.get(ticket.channelId);
+    const bot = guild?.members.me;
+    if (!guild?.available || !channel?.isTextBased() || !bot) continue;
+    try {
+      // Skip disabled guilds in one lookup. The final check runs inside the ticket queue.
+      if (!enabled.has(guild.id)) {
+        const config = await getGuildSettings(guild.id, { fresh: true });
+        enabled.set(guild.id, config?.Tickets?.autoClose === true);
       }
-      catch (err) { logger.warn(err); }
+      if (enabled.get(guild.id)) await manageTicket(bot, channel, { closeIfInactive: ticket });
     }
-  }, { noOverlap: true });
+    catch (err) { logger.warn(err); }
+  }
 }

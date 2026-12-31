@@ -1,7 +1,8 @@
-import { component$, Slot } from '@qwik.dev/core';
-import { Form } from '@qwik.dev/router';
+import { component$, Slot, type QRL } from '@qwik.dev/core';
+import { Form, type FormSubmitSuccessDetail } from '@qwik.dev/router';
 import type { useSaveSettings } from '~/routes/dashboard/[guildId]';
 
+type SaveResult = NonNullable<ReturnType<typeof useSaveSettings>['value']>;
 type Option = { id: string; name: string };
 
 export const SettingsSelect = component$(({ label, name, options, current, empty, required }: {
@@ -12,9 +13,9 @@ export const SettingsSelect = component$(({ label, name, options, current, empty
   empty?: string;
   required?: boolean;
 }) => (
-  <label class="flex flex-col gap-1">
+  <label class="flex min-w-0 flex-col gap-1">
     <span>{label}</span>
-    <select name={name} required={required} class="lum-input rounded-lum-2" value={current ?? ''}>
+    <select name={name} required={required} class="lum-input min-w-0 w-full rounded-lum-2" value={current ?? ''}>
       {empty !== undefined && <option value="" selected={!current}>{empty}</option>}
       {current && !options.some(option => option.id === current) && (
         <option value="" selected>Previously selected item is unavailable</option>
@@ -30,17 +31,18 @@ export const SettingsToggle = component$(({ label, name, checked }: {
   checked?: boolean;
 }) => (
   <label class="flex gap-2 items-center">
-    <input class="size-4 accent-indigo-400" type="checkbox" name={name} checked={checked} />
+    <input class="size-4 shrink-0 accent-indigo-400" type="checkbox" name={name} checked={checked} />
     <span>{label}</span>
   </label>
 ));
 
-export default component$(({ action, section, submitLabel = 'Save settings' }: {
+export default component$(({ action, section, submitLabel = 'Save settings', onSubmitCompleted$ }: {
   action: ReturnType<typeof useSaveSettings>;
   section: string;
   submitLabel?: string;
+  onSubmitCompleted$?: QRL<(event: CustomEvent<FormSubmitSuccessDetail<SaveResult>>) => void>;
 }) => (
-  <Form action={action} class="flex flex-col gap-4">
+  <Form action={action} onSubmitCompleted$={onSubmitCompleted$} class="flex flex-col gap-4">
     <input type="hidden" name="section" value={section} />
     <Slot />
     <div class="flex flex-wrap items-center gap-3">

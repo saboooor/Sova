@@ -4,7 +4,7 @@ import { db, ticketCounters, tickets } from '~/util/db/drizzle';
 import { categoryId } from '~/util/guild/channels';
 import runSerially from '~/util/guild/runSerially';
 import { ensureGuildSettings, getGuildSettings } from '~/util/guild/settings';
-import { sendTicketPanel } from './panels';
+import { sendTicketPanel, transcriptNotice } from './panels';
 
 export function ticketKey(guildId: string, openerId: string) {
   return `ticket:${guildId}:${openerId}`;
@@ -58,6 +58,9 @@ export default async function openTicket(member: GuildMember, description?: stri
       label = String(counter!.count);
     }
 
+    const embed = new EmbedBuilder().setTitle('Ticket Created')
+      .setDescription(`Describe your issue here. ${transcriptNotice(config?.transcriptUploads)}`);
+    if (description) embed.addFields({ name: 'Description', value: description });
     const channel = await guild.channels.create({
       name: `ticket-${label || member.id}`,
       type: ChannelType.GuildText,
@@ -67,18 +70,20 @@ export default async function openTicket(member: GuildMember, description?: stri
     });
     try {
       await db.insert(tickets).values({ guildId: guild.id, channelId: channel.id, openerId: member.id, users: [member.id] });
-      const embed = new EmbedBuilder().setTitle('Ticket Created')
-        .setDescription('Describe your issue here. A transcript will be shared with participants and staff when the ticket closes.');
-      if (description) embed.addFields({ name: 'Description', value: description });
-      const mention = config?.mention;
-      await sendTicketPanel(channel, embed, ['close_ticket', 'voiceticket_create'], config?.mode, {
-        userId: member.id,
-        mention: mention && (mention === 'everyone' || mention === 'here' || guild.roles.cache.has(mention)) ? mention : undefined,
-      });
     }
     catch (err) {
       await channel.delete().then(() => db.delete(tickets).where(eq(tickets.channelId, channel.id))).catch(err => logger.warn(err));
       throw err;
+    }
+
+    // Once registered, the channel may already contain messages from the opener.
+    const mention = config?.mention;
+    const panel = await sendTicketPanel(channel, embed, ['close_ticket', 'voiceticket_create'], config?.mode, {
+      userId: member.id,
+      mention: mention && (mention === 'everyone' || mention === 'here' || guild.roles.cache.has(mention)) ? mention : undefined,
+    });
+    if (!panel) {
+      return `Your ticket is ready at ${channel}. I couldn't set up the controls. Check that your description appeared and use /close to close the ticket.`;
     }
     return `Your ticket is ready at ${channel}.`;
   });

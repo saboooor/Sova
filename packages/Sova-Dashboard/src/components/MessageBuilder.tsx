@@ -1,154 +1,135 @@
 import { component$ } from '@qwik.dev/core';
-import { APIMessageTopLevelComponent, ComponentType } from 'discord-api-types/payloads/v10';
-import { Dropdown } from '@luminescent/ui-qwik';
+import { ComponentType, type APIMediaGalleryItem, type APIMessageTopLevelComponent, type APITextDisplayComponent } from 'discord-api-types/payloads/v10';
 import Check from 'lucide-icons-qwik/icons/Check';
 import Image from 'lucide-icons-qwik/icons/Image';
 import Plus from 'lucide-icons-qwik/icons/Plus';
 import Square from 'lucide-icons-qwik/icons/Square';
 import Trash from 'lucide-icons-qwik/icons/Trash';
-import { ContainerBuilder, MediaGalleryBuilder, SectionBuilder, SeparatorBuilder, TextDisplayBuilder } from '@discordjs/builders';
 import Sova from './images/Sova';
 
-export default component$(({ components }: { components: APIMessageTopLevelComponent[] }) => {
-  return (
-    <div class="flex flex-col gap-4 md:flex-row md:gap-8">
-      <MessageBuilder components={components} />
-      <MessagePreview components={components} />
-    </div>
-  );
-});
+export default component$(({ components }: { components: APIMessageTopLevelComponent[] }) => (
+  <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+    <MessageBuilder components={components} />
+    <MessagePreview components={components} />
+  </div>
+));
 
-export const MessageBuilder = component$(({ components, isInContainer = false }:
-  {
-    components: APIMessageTopLevelComponent[];
-    isInContainer?: boolean;
-  },
-) => {
+const TextField = component$(({ text }: { text: APITextDisplayComponent }) => (
+  <label class="flex min-w-0 flex-col gap-1">
+    <span class="text-sm">Text</span>
+    <textarea class="lum-input rounded-lum-3 whitespace-pre-wrap min-h-20" value={text.content} maxLength={4000}
+      onInput$={(_, el) => { text.content = el.value; }} />
+  </label>
+));
+
+const ImageFields = component$(({ image }: { image: APIMediaGalleryItem }) => (
+  <div class="grid grid-cols-1 gap-1">
+    <label class="flex flex-col gap-1">
+      <span class="text-sm">Image URL</span>
+      <input class="lum-input rounded-lum-3" type="url" value={image.media.url} placeholder="https://…"
+        onInput$={(_, el) => { image.media.url = el.value.trim(); }} />
+    </label>
+    <label class="flex flex-col gap-1">
+      <span class="text-sm">Image description</span>
+      <input class="lum-input rounded-lum-3" value={image.description ?? ''}
+        onInput$={(_, el) => { image.description = el.value || undefined; }} />
+    </label>
+  </div>
+));
+
+export const MessageBuilder = component$(({ components, isInContainer = false }: {
+  components: APIMessageTopLevelComponent[];
+  isInContainer?: boolean;
+}) => {
+  const full = components.length >= (isInContainer ? 10 : 40);
   return <div class={{
-    'flex flex-col gap-2': true,
+    'flex min-w-0 flex-col gap-2': true,
     'lum-card p-2': !isInContainer,
-    'w-full': isInContainer,
   }}>
-    <div class="flex items-center gap-4">
-      <Dropdown class="lum-bg-transparent">
-        <span q:slot="dropdown" class="flex items-center gap-2">
-          <Plus size={20} />
-          Add Component
-        </span>
-        <button class="lum-btn" onClick$={() => {
-          components.push(
-            new TextDisplayBuilder()
-              .setContent('Hello, World!')
-              .toJSON(),
-          );
-        }}>
-          Add Text Display Component
-        </button>
-        <button class="lum-btn" onClick$={() => {
-          components.push(
-            new SeparatorBuilder()
-              .toJSON(),
-          );
-        }}>
-          Add Separator Component
-        </button>
-        <button class="lum-btn" onClick$={() => {
-          components.push(
-            new MediaGalleryBuilder()
-              .addItems(item => item
-                .setURL('https://media.tenor.com/jUMex_rdqPwAAAAM/among-us-twerk.gif')
-                .setDescription('Placeholder Image'),
-              )
-              .toJSON(),
-          );
-        }}>
-          Add Media Gallery Component
-        </button>
-      </Dropdown>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="lum-btn" disabled={full} onClick$={() => {
+        components.push({ type: ComponentType.TextDisplay, content: 'Hello, World!' });
+      }}>
+        <Plus size={18} />
+        Add Text
+      </button>
+      <button type="button" class="lum-btn" disabled={full} onClick$={() => {
+        components.push({ type: ComponentType.Separator });
+      }}>
+        <Plus size={18} />
+        Add Separator
+      </button>
+      <button type="button" class="lum-btn" disabled={full} onClick$={() => {
+        components.push({ type: ComponentType.MediaGallery, items: [{ media: { url: '' } }] });
+      }}>
+        <Image size={18} />
+        Add Gallery
+      </button>
       {!isInContainer &&
-        <button class="lum-btn" onClick$={() => {
-          components.push(
-            new ContainerBuilder()
-              .toJSON(),
-          );
+        <button type="button" class="lum-btn" disabled={full} onClick$={() => {
+          components.push({ type: ComponentType.Container, components: [] });
         }}>
-          <Square size={20} />
+          <Square size={18} />
           Add Container
         </button>
       }
     </div>
-    {components.map((component, index) => <div key={index} class="lum-card lum-bg-gray-800/50 rounded-lum-2 flex-row p-1 gap-1 items-start">
-      {component.type === ComponentType.Container && <>
+    {components.map((component, index) => <div key={index} class="lum-card lum-bg-gray-800/50 rounded-lum-2 p-2 gap-2">
+      {component.type === ComponentType.Container &&
         <MessageBuilder components={component.components} isInContainer />
-      </>}
-
+      }
       {component.type === ComponentType.TextDisplay && <>
-        <textarea class="lum-input rounded-lum-3 whitespace-pre-wrap flex-1" key={index} value={component.content} placeholder="Text Content" onInput$={(e, el) => {
-          component.content = el.value;
-        }} />
-        <button class="lum-btn rounded-lum-3 lum-bg-transparent" onClick$={() => {
-          components[index] = new SectionBuilder()
-            .addTextDisplayComponents(textDisplay => textDisplay.setContent(component.content || ''))
-            .setThumbnailAccessory(thumbnail => thumbnail
-              .setURL('https://media.tenor.com/jUMex_rdqPwAAAAM/among-us-twerk.gif')
-              .setDescription('Placeholder Image'),
-            )
-            .toJSON();
+        <TextField text={component} />
+        <button type="button" class="lum-btn rounded-lum-3 lum-bg-transparent self-start" onClick$={() => {
+          components[index] = {
+            type: ComponentType.Section,
+            components: [component],
+            accessory: { type: ComponentType.Thumbnail, media: { url: '' } },
+          };
         }}>
-          <Image size={20} />
+          <Image size={18} />
           Add Thumbnail
         </button>
       </>}
 
-      {(component.type === ComponentType.Section
-        && component.components[0].type === ComponentType.TextDisplay
-        && component.accessory?.type === ComponentType.Thumbnail) && <>
-        <textarea class="lum-input rounded-lum-3 whitespace-pre-wrap flex-1" key={index} value={component.components[0].content} placeholder="Text Content" onInput$={(e, el) => {
-          component.components[0].content = el.value;
-        }} />
-        <div class="flex flex-col gap-1 flex-1">
-          <input class="lum-input rounded-lum-3" value={component.accessory.description} placeholder="Image Description" onInput$={(e, el) => {
-            if ('description' in component.accessory) {
-              component.accessory.description = el.value;
-            }
-          }} />
-          <input class="lum-input rounded-lum-3" value={component.accessory.media.url} placeholder="Image URL" onInput$={(e, el) => {
-            if ('media' in component.accessory) {
-              component.accessory.media.url = el.value;
-            }
-          }} />
-        </div>
+      {component.type === ComponentType.Section && component.accessory.type === ComponentType.Thumbnail && <>
+        {component.components.map((text, i) => <TextField key={i} text={text} />)}
+        <ImageFields image={component.accessory} />
+        <button type="button" class="lum-btn rounded-lum-3 lum-bg-transparent whitespace-normal self-start"
+          disabled={components.length + component.components.length - 1 > (isInContainer ? 10 : 40)}
+          onClick$={() => {
+            components.splice(index, 1, ...component.components);
+          }}>
+          Remove Thumbnail
+        </button>
       </>}
 
-      {component.type === ComponentType.Separator && (
-        <hr key={index} class="my-4 border-gray-600 flex-1" />
-      )}
+      {component.type === ComponentType.Separator && <hr class="my-2 border-gray-600" />}
 
       {component.type === ComponentType.MediaGallery && <>
-        {component.items.map((item, itemIndex) => <div key={itemIndex} class="flex flex-col gap-1 flex-1">
-          <input class="lum-input rounded-lum-3" value={item.description} placeholder="Image Description" onInput$={(e, el) => {
-            item.description = el.value;
-          }} />
-          <input class="lum-input rounded-lum-3" value={item.media.url} placeholder="Image URL" onInput$={(e, el) => {
-            item.media.url = el.value;
-          }} />
+        {component.items.map((item, itemIndex) => <div key={itemIndex} class="flex flex-col gap-1">
+          <ImageFields image={item} />
+          {component.items.length > 1 &&
+            <button type="button" class="lum-btn rounded-lum-3 lum-bg-transparent self-start" onClick$={() => {
+              component.items.splice(itemIndex, 1);
+            }}>
+              Remove Image {itemIndex + 1}
+            </button>
+          }
         </div>)}
-        <button class="lum-btn rounded-lum-3 lum-bg-transparent" onClick$={() => {
-          component.items.push({
-            media: {
-              url: 'https://media.tenor.com/jUMex_rdqPwAAAAM/among-us-twerk.gif',
-            },
-            description: 'Placeholder Image',
-          });
-        }}>
-          <Image size={20} />
+        <button type="button" class="lum-btn rounded-lum-3 lum-bg-transparent self-start" disabled={component.items.length >= 10}
+          onClick$={() => {
+            component.items.push({ media: { url: '' } });
+          }}>
+          <Image size={18} />
           Add Image
         </button>
       </>}
 
-      <button class="lum-btn p-2 rounded-lum-3 lum-bg-transparent hover:lum-bg-red-500" onClick$={() => {
-        components.splice(index, 1);
-      }}>
+      <button type="button" class="lum-btn self-end p-2 rounded-lum-3 lum-bg-transparent hover:lum-bg-red-500"
+        aria-label={`Remove ${isInContainer ? 'nested ' : ''}component ${index + 1}`} onClick$={() => {
+          components.splice(index, 1);
+        }}>
         <Trash size={20} />
       </button>
     </div>)}
@@ -156,15 +137,13 @@ export const MessageBuilder = component$(({ components, isInContainer = false }:
 });
 
 export const MessagePreview = component$(({ components }: {
-  components?: APIMessageTopLevelComponent[];
+  components: APIMessageTopLevelComponent[];
 }) => {
-  return <div class="flex lum-bg-discord-600 rounded-lum p-4">
-    <Sova width={40} height={40} class="w-10 h-10 mx-2 rounded-full" alt={'Sova'} />
-    <div>
-      <div class="flex items-center gap-2">
-        <p class="font-bold">
-          Sova
-        </p>
+  return <div class="flex min-w-0 lum-bg-discord-600 rounded-lum p-3">
+    <Sova width={40} height={40} class="w-10 h-10 mr-2 shrink-0 rounded-full" alt="Sova" />
+    <div class="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="font-bold">Sova</p>
         <p class="flex items-center text-sm bg-indigo-500 font-bold px-1.5 rounded-md">
           <Check size={16} strokeWidth={4} /> APP
         </p>
@@ -175,40 +154,37 @@ export const MessagePreview = component$(({ components }: {
   </div>;
 });
 
+const ImagePreview = component$(({ image }: { image: APIMediaGalleryItem }) => (
+  /^https?:\/\//i.test(image.media.url)
+    ? <img src={image.media.url} alt={image.description ?? ''} width={256} height={256} referrerPolicy="no-referrer" class="w-full h-auto max-h-64 object-contain rounded" />
+    : <span class="text-sm">Enter an image URL</span>
+));
+
 export const ComponentsPreview = component$(({ components }: {
-  components?: APIMessageTopLevelComponent[];
-}) => {
-  return components?.map((component, index) => <>
-    {component.type === ComponentType.Container &&
-      <div class="flex flex-col rounded-xl bg-discord-500 border border-discord-300 p-4">
-        <ComponentsPreview key={index} components={component.components} />
-      </div>
-    }
-    {component.type === ComponentType.TextDisplay &&
-      <p key={index}>
-        {component.content}
-      </p>
-    }
-    {(component.type === ComponentType.Section
-      && component.components[0].type === ComponentType.TextDisplay
-      && component.accessory?.type === ComponentType.Thumbnail) &&
-      <div key={index} class="flex items-start gap-4">
-        <p class="flex-1">
-          {component.components[0].content}
-        </p>
-        <img src={component.accessory.media.url} alt={component.accessory.description ?? ''} width={128} height={128} class="w-32 h-32 object-cover rounded" />
-      </div>
-    }
-    {component.type === ComponentType.Separator && (
-      <hr key={index} class="my-4 border-gray-600" />
-    )}
-    {component.type === ComponentType.MediaGallery && (
-      <div key={index} class="grid grid-cols-2 items-start gap-4 flex-wrap">
-        {component.items.map((item, itemIndex) => (
-          <img key={itemIndex} src={item.media.url} alt={item.description ?? ''} height={256} width={256} class="h-64 w-auto rounded" />
-        ))}
-      </div>
-    )}
-  </>,
-  );
-});
+  components: APIMessageTopLevelComponent[];
+}) => (
+  <>
+    {components.map((component, index) => <div key={index}>
+      {component.type === ComponentType.Container &&
+        <div class="flex flex-col rounded-xl bg-discord-500 border border-discord-300 p-3">
+          <ComponentsPreview components={component.components} />
+        </div>
+      }
+      {component.type === ComponentType.TextDisplay && <p>{component.content}</p>}
+      {component.type === ComponentType.Section && component.accessory.type === ComponentType.Thumbnail &&
+        <div class="flex flex-wrap items-start gap-2">
+          <div class="min-w-0 flex-1 basis-24">
+            {component.components.map((text, i) => <p key={i}>{text.content}</p>)}
+          </div>
+          <div class="w-24 max-w-full"><ImagePreview image={component.accessory} /></div>
+        </div>
+      }
+      {component.type === ComponentType.Separator && <hr class="my-4 border-gray-600" />}
+      {component.type === ComponentType.MediaGallery &&
+        <div class="grid grid-cols-2 items-start gap-2">
+          {component.items.map((item, i) => <ImagePreview key={i} image={item} />)}
+        </div>
+      }
+    </div>)}
+  </>
+));

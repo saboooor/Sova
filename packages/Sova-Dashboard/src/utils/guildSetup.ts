@@ -3,12 +3,13 @@ import type { RequestEventBase } from '@qwik.dev/router';
 import { customCommands, reactionRoles, settings } from '@sova/drizzle-schema';
 import {
   ApplicationCommandType, ButtonStyle, ChannelType, MessageFlags, RESTJSONErrorCodes, Routes,
-  type APIApplicationCommand, type APIMessage, type RESTPostAPIChannelMessageJSONBody,
+  type APIApplicationCommand, type APIMessage, type RESTPatchAPIChannelMessageJSONBody, type RESTPostAPIChannelMessageJSONBody,
 } from 'discord-api-types/v10';
 import { and, eq, isNull } from 'drizzle-orm';
 import { RE2JS } from 're2js';
+import { editorRevision } from './editorRevision';
 import { parseCustomActions } from './customActions';
-import { replyJSON } from './replyEditor';
+import { actionJSONLimit, replyJSON } from './replyEditor';
 import { discordBot, DiscordBotError } from './discordBot';
 import { formField, guildChannel, InvalidSettings, type DB, type Guild } from './guildSettings';
 import { checkReactionRolePermissions, parseReaction } from './reactionRoles';
@@ -22,12 +23,17 @@ export function isSetupSection(section: string) {
   return sections.has(section);
 }
 
+function commandRevision({ guildId, name, description, actions }: typeof customCommands.$inferSelect) {
+  return editorRevision([guildId, name, description, actions]);
+}
+
 export async function loadGuildSetup(db: DB, guildId: string) {
   const [commands, roles] = await Promise.all([
     db.query.customCommands.findMany({ where: eq(customCommands.guildId, guildId), orderBy: customCommands.name }),
     db.query.reactionRoles.findMany({ where: eq(reactionRoles.guildId, guildId), orderBy: [reactionRoles.channelId, reactionRoles.messageId] }),
   ]);
-  return { customCommands: commands, reactionRoles: roles };
+  const editable = await Promise.all(commands.map(async command => ({ ...command, revision: await commandRevision(command) })));
+  return { customCommands: editable, reactionRoles: roles };
 }
 
 async function ensureSettings(db: DB, guildId: string) {
@@ -43,7 +49,14 @@ async function saveCustomCommand(request: RequestEventBase, db: DB, { guild, cha
   const guildRoute = Routes.applicationGuildCommands(applicationId, guild.id);
   const where = and(eq(customCommands.guildId, guild.id), eq(customCommands.name, name));
   const existing = await db.query.customCommands.findFirst({ where });
-  if (remove && !existing) throw new InvalidSettings('That custom command is already gone.');
+  const revision = formField(data, 'revision');
+  const conflict = 'This command changed while you were editing. Refresh the page and review it before saving.';
+  if ((remove || revision) && !existing) throw new InvalidSettings('This command was removed. Refresh the page and try again.');
+  if (existing && !revision && !remove) throw new InvalidSettings('That command already exists. Select Edit to change it.');
+  if (existing && revision !== await commandRevision(existing)) throw new InvalidSettings(conflict);
+  const unchanged = existing
+    ? and(where, eq(customCommands.description, existing.description), eq(customCommands.actions, existing.actions))
+    : where;
 
   const lookup = (commands: APIApplicationCommand[]) =>
     commands.find(command => command.type === ApplicationCommandType.ChatInput && command.name === name);
@@ -56,7 +69,8 @@ async function saveCustomCommand(request: RequestEventBase, db: DB, { guild, cha
           if (!(err instanceof DiscordBotError && err.code === RESTJSONErrorCodes.UnknownApplicationCommand)) throw err;
         });
     }
-    await db.delete(customCommands).where(where);
+    const deleted = await db.delete(customCommands).where(unchanged).returning({ name: customCommands.name });
+    if (!deleted.length) throw new InvalidSettings('This command changed during removal. Refresh the page and save it again to register it.');
     return `Removed /${name}.`;
   }
 
@@ -68,8 +82,8 @@ async function saveCustomCommand(request: RequestEventBase, db: DB, { guild, cha
     const reply = data.reply === undefined ? undefined : formField(data, 'reply').replace(/\r\n?/g, '\n');
     if (reply !== undefined && data.actions !== undefined) throw new Error('Choose a reply or an action list.');
     if (reply !== undefined && (!reply.trim() || reply.length > 2000)) throw new Error('Enter a reply of 1–2,000 characters.');
-    const input = reply === undefined ? formField(data, 'actions') : replyJSON(reply, formField(data, 'publicReply') === 'on');
-    if (input.length > 6000) throw new Error('The action JSON must be 6,000 characters or less.');
+    const input = reply === undefined ? formField(data, 'actions').replace(/\r\n?/g, '\n') : replyJSON(reply, formField(data, 'publicReply') === 'on');
+    if (input.length > actionJSONLimit) throw new Error('The action JSON must be 6,000 characters or less.');
     actions = parseCustomActions(input);
   }
   catch (err) {
@@ -100,10 +114,11 @@ async function saveCustomCommand(request: RequestEventBase, db: DB, { guild, cha
 
   // Keep the saved configuration available for retry if registration fails.
   await ensureSettings(db, guild.id);
-  await db.insert(customCommands).values({ guildId: guild.id, name, description, actions }).onConflictDoUpdate({
-    target: [customCommands.guildId, customCommands.name],
-    set: { description, actions },
-  });
+  // A second manager may have saved while the Discord lookups were in flight.
+  const saved = existing
+    ? await db.update(customCommands).set({ description, actions }).where(unchanged).returning({ name: customCommands.name })
+    : await db.insert(customCommands).values({ guildId: guild.id, name, description, actions }).onConflictDoNothing().returning({ name: customCommands.name });
+  if (!saved.length) throw new InvalidSettings(conflict);
   try {
     if (registered && registered.description !== description) {
       await discordBot(request, Routes.applicationGuildCommand(applicationId, guild.id, registered.id), 'PATCH', { description });
@@ -114,7 +129,7 @@ async function saveCustomCommand(request: RequestEventBase, db: DB, { guild, cha
   }
   catch (err) {
     console.error('Custom command registration failed', err);
-    throw new InvalidSettings('The configuration was saved, but Discord registration failed. Save again to retry.');
+    throw new InvalidSettings('The configuration was saved, but Discord registration failed. Refresh the page, select Edit and save again to retry.');
   }
   return `Saved /${name}.`;
 }
@@ -215,26 +230,47 @@ async function publishTicketPanel(request: RequestEventBase, db: DB, guildData: 
   const reactions = settings?.Tickets?.mode === 'reactions';
   const title = 'Need help? No problem!';
   const emoji = '🎫';
+  const buttonText = 'Use the button to open a private support ticket.';
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId('create_ticket').setStyle(ButtonStyle.Primary).setEmoji({ name: emoji }).setLabel('Open Ticket'),
+  );
   const payload: RESTPostAPIChannelMessageJSONBody = reactions ? {
-    embeds: [{ title, description: `React with ${emoji} to open a private support ticket.` }],
+    embeds: [{ title, description: `React with ${emoji} or use /ticket to open a private support ticket.` }],
   } : {
     flags: MessageFlags.IsComponentsV2,
-    components: [new ContainerBuilder().addTextDisplayComponents(text => text.setContent(`## ${title}\nUse the button to open a private support ticket.`))
-      .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId('create_ticket').setStyle(ButtonStyle.Primary).setEmoji({ name: emoji }).setLabel('Open Ticket'),
-      )).toJSON()],
+    components: [new ContainerBuilder().addTextDisplayComponents(text => text.setContent(`## ${title}\n${buttonText}`))
+      .addActionRowComponents(row).toJSON()],
   };
   const panel = await discordBot<APIMessage>(request, Routes.channelMessages(channelId), 'POST', payload);
+  if (!panel?.id || !snowflake.test(panel.id) || panel.channel_id !== channelId) {
+    throw new InvalidSettings('Discord did not confirm the ticket panel. Check the selected channel before posting again.');
+  }
+  const url = `https://discord.com/channels/${guildId}/${channelId}/${panel.id}`;
   if (reactions) {
     try {
       await discordBot(request, Routes.channelMessageOwnReaction(channelId, panel.id, emoji), 'PUT');
     }
     catch (err) {
-      await discordBot(request, Routes.channelMessage(channelId, panel.id), 'DELETE').catch(err => console.error('Ticket panel cleanup failed', err));
-      throw err;
+      if (err instanceof DiscordBotError && err.status === 404) throw err;
+      // The original embed already offers /ticket. Never delete or repost it on an uncertain response.
+      const instructions = { message: 'The panel includes /ticket instructions. Check the controls in Discord before posting again.', url };
+      if (err instanceof DiscordBotError && err.status === 429) return instructions;
+      const edit: RESTPatchAPIChannelMessageJSONBody = {
+        embeds: [{ title, description: buttonText }],
+        components: [row.toJSON()],
+        allowed_mentions: { parse: [] },
+      };
+      try {
+        await discordBot(request, Routes.channelMessage(channelId, panel.id), 'PATCH', edit);
+        return { message: 'Sova could not add the reaction, so the panel now uses a button.', url };
+      }
+      catch (editError) {
+        if (editError instanceof DiscordBotError && editError.status === 404) throw editError;
+        return instructions;
+      }
     }
   }
-  return { message: 'Ticket panel posted.', url: `https://discord.com/channels/${guildId}/${channelId}/${panel.id}` };
+  return { message: 'Ticket panel posted.', url };
 }
 
 export async function saveGuildSetup(request: RequestEventBase, db: DB, guild: Guild, data: Fields): Promise<SetupResult> {

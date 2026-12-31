@@ -4,6 +4,10 @@ import { createMentionParser } from './parseMentions';
 import panelContent from './panelContent';
 
 export default async function getTranscript(messages: Collection<string, Message<true>>) {
+  return uploadTranscript(await buildTranscript(messages));
+}
+
+export async function buildTranscript(messages: Collection<string, Message<true>>) {
   const channel = messages.first()!.channel;
   const parseMentions = createMentionParser(channel.guild);
   const members = new Map<string, GuildMember | null>();
@@ -63,6 +67,10 @@ export default async function getTranscript(messages: Collection<string, Message
     logs.logs.push(json);
   }
   logs.logs.reverse();
+  return logs;
+}
+
+export async function uploadTranscript(logs: Transcript) {
   const response = await fetch('https://transcript.luminescent.dev', {
     method: 'POST',
     body: JSON.stringify(logs),
